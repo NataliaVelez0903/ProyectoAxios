@@ -1,0 +1,5 @@
+﻿# Ejecutables generados por Nim
+*.exe
+
+# Archivos temporales de compilacion
+nimcache/
