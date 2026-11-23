@@ -46,4 +46,4 @@ Incluye almacenamiento para fuentes, versiones, preguntas,
 correcciones, traducciones, trazas y cargas.
 
 Quedan pendientes la integración con Nim, las reglas específicas
-del español y la resolución de las ambigüedades del manual.
+del español y la resolución de las ambigüedades del manual.     
