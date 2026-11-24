@@ -19,6 +19,21 @@ reglas almacenadas en la base de datos.
 También identifica expresiones numéricas inválidas y conserva
 la ambigüedad de palabras como "un" y "una".
 
+Se cuenta con un analizador léxico construido manualmente
+mediante un AFD, que permite reconocer tokens y conservar
+sus posiciones dentro del texto normalizado.
+
+El reconocimiento numérico se encuentra integrado con el
+analizador léxico, permitiendo identificar cantidades dentro
+de oraciones completas sin modificar los tokens originales.
+
+También se implementó manualmente la distancia de Levenshtein
+mediante programación dinámica.
+
+Actualmente se está desarrollando el corrector ortográfico
+conectado al vocabulario de SQLite, conservando las palabras
+válidas y las posibles alternativas cuando existe ambigüedad.
+
 ## Requisitos
 
 - Nim.
@@ -43,9 +58,10 @@ nim c -r src/axios.nim BD/BaseAxios_verificada.db numeros-1
 El programa solicita una pregunta, conserva su texto original,
 realiza la normalización y registra el resultado en SQLite.
 
-La conversión numérica está implementada en un módulo
-independiente, pendiente de integrarse al procesamiento
-de oraciones completas.
+Los módulos de análisis léxico, reconocimiento numérico,
+Levenshtein y corrección ortográfica se desarrollan y prueban
+de manera independiente antes de integrarse completamente
+en el programa principal.
 
 ## Base de datos SQLite
 
@@ -70,6 +86,9 @@ sobre una base ya cargada.
 
 Los archivos deben conservarse en UTF-8. La carga del manual
 utiliza readfile(), disponible en la consola SQLite.
+
+Si se utiliza BaseAxios.db en lugar de BaseAxios_verificada.db,
+se debe cambiar la ruta en los comandos de ejecución y pruebas.
 
 ### Verificación
 
@@ -107,23 +126,28 @@ del conocimiento, conservando las versiones anteriores.
 
 ## Normalización y análisis de palabras
 
-Actualmente se encuentran implementadas las siguientes
-funcionalidades:
+### Normalización
 
 - Conversión de mayúsculas a minúsculas.
 - Eliminación de espacios sobrantes.
 - Tratamiento de signos de puntuación.
 - Generación de claves de búsqueda sin tildes.
 - Conservación de la letra ñ.
-- Reconocimiento del vocabulario numérico.
+- Manejo de caracteres Unicode.
+- Conservación del texto original.
+
+### Reconocimiento numérico
+
+- Reconocimiento del vocabulario numérico desde SQLite.
 - Conversión de números escritos en letras hasta 9999.
 - Validación de expresiones numéricas.
 - Identificación de unidades numéricas ambiguas.
-- Analizador léxico mediante un AFD construido manualmente.
-- Reconocimiento de palabras, números y signos de puntuación.
-- Identificación de caracteres y tokens desconocidos.
-- Registro de posiciones de inicio y fin de cada token.
-- Manejo de caracteres Unicode.
+- Reconocimiento de cantidades dentro de oraciones completas.
+- Reconocimiento de cantidades escritas con dígitos.
+- Conservación de los tokens que forman cada cantidad.
+- Registro de las posiciones iniciales y finales.
+- Clasificación de cantidades válidas, ambiguas y no convertidas.
+- Validación de los límites numéricos almacenados en SQLite.
 
 ### Ejemplos de conversión numérica
 
@@ -141,6 +165,154 @@ funcionalidades:
 | cien cinco | Expresión inválida |
 | un | Ambiguo |
 | una | Ambiguo |
+
+### Ejemplos de números dentro de oraciones
+
+| Entrada | Resultado |
+|---|---|
+| Tenemos dos mil quince libros | 2015 |
+| Llegan treinta y dos personas | 32 |
+| Necesitamos cien litros | 100 |
+| Tenemos veintidos libros | 22 |
+| Llegan 15 personas | 15 |
+| Tenemos cero errores | 0 |
+| Tenemos una casa | Ambiguo |
+| Tenemos 10000 libros | No convertido |
+
+Los tokens originales no se reemplazan directamente por sus
+valores numéricos. Las interpretaciones se almacenan por
+separado para conservar la información de la oración.
+
+### Analizador léxico
+
+El analizador léxico utiliza un autómata finito determinista
+construido manualmente en Nim.
+
+Reconoce los siguientes tipos de tokens:
+
+| Tipo | Descripción |
+|---|---|
+| tkPalabra | Palabras formadas por letras |
+| tkNumero | Cantidades escritas con dígitos |
+| tkSigno | Signos de puntuación reconocidos |
+| tkDesconocido | Caracteres o combinaciones no reconocidas |
+
+Cada token contiene:
+
+- Tipo.
+- Lexema.
+- Posición inicial.
+- Posición final.
+
+Las posiciones comienzan en cero y el extremo final es
+exclusivo. Se calculan utilizando caracteres Unicode sobre
+el texto normalizado.
+
+Ejemplo:
+
+Entrada normalizada:
+
+```text
+¿ cuándo llegan 15 ?
+```
+
+Resultado:
+
+| Tipo | Lexema | Inicio | Fin |
+|---|---|---:|---:|
+| tkSigno | ¿ | 0 | 1 |
+| tkPalabra | cuándo | 2 | 8 |
+| tkPalabra | llegan | 9 | 15 |
+| tkNumero | 15 | 16 | 18 |
+| tkSigno | ? | 19 | 20 |
+
+### Distancia de Levenshtein
+
+Se implementó manualmente el algoritmo de Levenshtein
+mediante programación dinámica.
+
+El algoritmo calcula la cantidad mínima de operaciones
+necesarias para transformar una palabra en otra.
+
+Las operaciones permitidas son:
+
+- Inserción.
+- Eliminación.
+- Sustitución.
+
+Se utilizan caracteres Unicode para comparar correctamente
+palabras con tildes y la letra ñ.
+
+| Palabra original | Comparación | Distancia |
+|---|---|---:|
+| agua | agua | 0 |
+| aguat | agua | 1 |
+| llegn | llegan | 1 |
+| caza | casa | 1 |
+| agau | agua | 2 |
+| camion | camión | 1 |
+| ano | año | 1 |
+
+Una distancia pequeña no significa necesariamente que una
+palabra deba ser corregida.
+
+### Corrector ortográfico
+
+Estado: en desarrollo, pendiente de confirmar sus pruebas.
+
+El corrector utiliza el vocabulario español almacenado
+en SQLite y la distancia de Levenshtein.
+
+El proceso de evaluación consiste en:
+
+1. Buscar coincidencias exactas.
+2. Buscar equivalencias mediante claves sin tildes.
+3. Calcular la distancia de Levenshtein.
+4. Conservar los candidatos con menor distancia.
+5. Identificar sugerencias únicas y posibles ambigüedades.
+
+Los límites de distancia establecidos inicialmente son:
+
+| Longitud de la palabra | Distancia máxima |
+|---|---:|
+| 1 a 3 caracteres | 0 |
+| 4 a 7 caracteres | 1 |
+| 8 caracteres o más | 2 |
+
+Los posibles estados son:
+
+| Estado | Descripción |
+|---|---|
+| ecValida | Coincidencia exacta |
+| ecEquivalente | Coincidencia mediante una clave sin tildes |
+| ecSugerida | Existe un candidato cercano |
+| ecAmbigua | Existen varios candidatos |
+| ecDesconocida | No se encontraron candidatos |
+
+El corrector no realiza sustituciones automáticas.
+
+Las palabras reconocidas como válidas se conservan y,
+cuando existe un empate, se mantienen las alternativas
+para su posterior análisis.
+
+La ausencia de una palabra en el vocabulario no implica
+necesariamente que esté mal escrita.
+
+Queda pendiente incorporar las formas verbales válidas
+al proceso de evaluación.
+
+## Módulos desarrollados
+
+| Archivo | Responsabilidad |
+|---|---|
+| axios.nim | Programa principal |
+| base_datos.nim | Conexión y consultas a SQLite |
+| normalizador.nim | Normalización y claves de búsqueda |
+| numeros.nim | Reconocimiento y composición numérica |
+| lexico.nim | AFD léxico y generación de tokens |
+| numeros_en_texto.nim | Reconocimiento de cantidades en oraciones |
+| levenshtein.nim | Cálculo de la distancia entre palabras |
+| corrector.nim | Evaluación y sugerencias ortográficas |
 
 ## Pruebas
 
@@ -176,23 +348,66 @@ nim c -r src/prueba_composicion.nim BD/BaseAxios_verificada.db
 nim c -r src/prueba_lexico.nim
 ```
 
-## Funcionalidades pendientes
+### Reconocimiento de números en oraciones
 
+```sh
+nim c -r src/prueba_numeros_texto.nim BD/BaseAxios_verificada.db
+```
+
+### Distancia de Levenshtein
+
+```sh
+nim c -r src/prueba_levenshtein.nim
+```
+
+### Corrector ortográfico
+
+```sh
+nim c -r src/prueba_corrector.nim BD/BaseAxios_verificada.db
+```
+
+Resultado pendiente de confirmar.
+
+## Estado de las funcionalidades
+
+### Normalización y análisis de palabras
+
+- [x] Conectar Nim con SQLite.
+- [x] Registrar preguntas y trazas de normalización.
+- [x] Normalizar mayúsculas, espacios y signos.
+- [x] Aceptar entradas sin tildes mediante claves de búsqueda.
+- [x] Incorporar el vocabulario numérico en SQLite.
+- [x] Convertir números escritos en letras hasta 9999.
 - [x] Implementar el AFD léxico manual.
 - [x] Generar tokens con sus posiciones.
-- [ ] Integrar los números dentro de oraciones completas.
-- [ ] Implementar la distancia de Levenshtein.
-- [ ] Gestionar correcciones y posibles ambigüedades.
-- [ ] Implementar la morfología verbal regular e irregular.
+- [x] Reconocer números dentro de oraciones completas.
+- [x] Implementar la distancia de Levenshtein.
+- [ ] Verificar el corrector ortográfico.
+- [ ] Completar el manejo de correcciones y ambigüedades.
+- [ ] Incorporar las formas verbales válidas al corrector.
+- [ ] Implementar la morfología verbal regular.
+- [ ] Implementar la morfología verbal irregular.
+- [ ] Identificar raíz, persona, número y tiempo verbal.
 - [ ] Reconocer construcciones verbales como "van a llegar".
 - [ ] Incorporar las reglas morfológicas en SQLite.
+- [ ] Registrar las correcciones aceptadas.
+- [ ] Integrar las fases de normalización y análisis.
+- [ ] Entregar los resultados al analizador sintáctico.
+
+### Funcionalidades generales del proyecto
+
 - [ ] Implementar el análisis sintáctico.
+- [ ] Definir la gramática BNF.
 - [ ] Construir la representación intermedia.
+- [ ] Implementar la conversión a los sistemas de numeración
+      de Kethari y Ozh.
 - [ ] Generar traducciones en Kethari y Ozh.
 - [ ] Validar las traducciones generadas.
+- [ ] Resolver las ambigüedades pendientes del manual.
 - [ ] Implementar los comandos de consola.
 - [ ] Implementar la actualización del conocimiento.
 - [ ] Completar las pruebas de integración.
+- [ ] Completar la documentación final.
 
 ## Documentación
 
@@ -203,6 +418,19 @@ docs/BITACORA.MD
 En ella se registran los problemas encontrados, las alternativas,
 las decisiones tomadas, sus justificaciones y los resultados
 de las pruebas realizadas durante el desarrollo.
+
+Las decisiones registradas actualmente son:
+
+| Código | Decisión |
+|---|---|
+| D001 | Numeración de Kethari |
+| D002 | Tildes y versiones del conocimiento |
+| D003 | Vocabulario numérico del español |
+| D004 | Composición de números en español |
+| D005 | Diseño del AFD léxico y posiciones |
+| D006 | Integración de números en oraciones |
+| D007 | Distancia de Levenshtein |
+| D008 | Corrección ortográfica y manejo de ambigüedades |
 
 ## Tecnologías utilizadas
 

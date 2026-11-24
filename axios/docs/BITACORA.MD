@@ -282,3 +282,271 @@ Implementado y probado.
 
 Queda pendiente integrar el AFD con el reconocimiento de
 números compuestos y las siguientes fases del procesamiento.
+
+## D006 — Integración de números en oraciones
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El conversor numérico solamente interpretaba cantidades
+ingresadas de manera independiente.
+
+Era necesario reconocer números dentro de oraciones completas
+sin perder las posiciones de las palabras.
+
+### Alternativas
+1. Reemplazar directamente las palabras numéricas por su valor.
+2. Conservar los tokens originales y almacenar por separado
+   las posibles interpretaciones numéricas.
+
+### Decisión
+Integrar el analizador léxico con el conversor numérico mediante
+el módulo numeros_en_texto.nim.
+
+Conservar los tokens originales y registrar el valor numérico,
+las posiciones y los tokens que forman cada cantidad.
+
+Clasificar las expresiones numéricas en tres estados:
+- Válido.
+- Ambiguo.
+- No convertido.
+
+También se decidió reconocer números escritos directamente
+con dígitos y comprobar que estén dentro de los límites
+establecidos en SQLite.
+
+### Justificación
+Conservar los tokens originales permite que las siguientes
+fases del procesamiento puedan consultar las palabras que
+forman cada cantidad.
+
+Las palabras ambiguas como “un” y “una” no deben reemplazarse
+automáticamente, ya que su interpretación depende del contexto.
+
+Separar las interpretaciones numéricas del texto original
+evita perder información durante el análisis.
+
+### Prueba y resultado
+Se creó prueba_numeros_texto.nim para comprobar los siguientes
+casos:
+
+- tenemos dos mil quince libros → 2015
+- llegan treinta y dos personas → 32
+- necesitamos cien litros → 100
+- tenemos veintidos libros → 22
+- llegan 15 personas → 15
+- tenemos cero errores → 0
+- nueve mil novecientos noventa y nueve → 9999
+- tenemos una casa → ambiguo
+- tenemos treinta y quince libros → no convertido
+- tenemos 10000 libros → no convertido
+
+También se verificó el reconocimiento de cantidades separadas,
+las posiciones de los tokens y las oraciones sin números.
+
+Durante la implementación se presentó un error porque el módulo
+numeros_en_texto.nim intentaba importarse a sí mismo.
+
+Se solucionó separando correctamente el código del módulo
+y el archivo encargado de ejecutar las pruebas.
+
+Resultado: Pruebas de numeros en oraciones: OK.
+
+### Estado
+Implementado y probado.
+
+Queda pendiente integrar el módulo con el programa principal.
+También queda pendiente el tratamiento de números escritos
+con separadores de miles.
+
+
+## D007 — Distancia de Levenshtein
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El sistema necesita identificar posibles errores de escritura
+en las palabras ingresadas por el usuario.
+
+Una comparación exacta no permite reconocer palabras que
+contienen caracteres incorrectos, adicionales o faltantes.
+
+### Alternativas
+1. Comparar las palabras únicamente por coincidencia exacta.
+2. Utilizar una librería externa de corrección ortográfica.
+3. Implementar manualmente la distancia de Levenshtein.
+
+### Decisión
+Implementar manualmente la distancia de Levenshtein mediante
+programación dinámica en el archivo levenshtein.nim.
+
+El algoritmo utiliza una matriz para calcular la cantidad
+mínima de operaciones necesarias para transformar una palabra
+en otra.
+
+Las operaciones permitidas son:
+- Inserción de caracteres.
+- Eliminación de caracteres.
+- Sustitución de caracteres.
+
+Cada operación tiene un costo de uno, mientras que los
+caracteres iguales tienen un costo de cero.
+
+También se decidió utilizar caracteres Unicode para manejar
+correctamente las tildes y la letra ñ.
+
+### Justificación
+Levenshtein permite medir la diferencia entre dos palabras
+y encontrar posibles correcciones dentro del vocabulario.
+
+Implementar el algoritmo manualmente permite comprender
+su funcionamiento y controlar sus resultados sin depender
+de librerías externas de corrección ortográfica.
+
+Una distancia pequeña indica similitud entre palabras,
+pero no garantiza que una palabra deba ser corregida.
+
+### Prueba y resultado
+Se creó prueba_levenshtein.nim para verificar los siguientes
+casos:
+
+- agua → agua: distancia 0.
+- aguat → agua: distancia 1.
+- llegn → llegan: distancia 1.
+- caza → casa: distancia 1.
+- agau → agua: distancia 2.
+- paz → agua: distancia 4.
+- camion → camión: distancia 1.
+- ano → año: distancia 1.
+- Cadena vacía → agua: distancia 4.
+- agua → cadena vacía: distancia 4.
+- Cadena vacía → cadena vacía: distancia 0.
+
+También se comprobó que la distancia sea simétrica.
+
+Resultado: Pruebas de Levenshtein: OK.
+
+### Estado
+Implementado y probado.
+
+El algoritmo se utilizará en el corrector ortográfico para
+comparar las palabras ingresadas con el vocabulario almacenado
+en SQLite.
+
+
+## D008 — Corrección ortográfica y manejo de ambigüedades
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+Aunque Levenshtein permite encontrar palabras similares,
+no todas las coincidencias representan una corrección válida.
+
+El sistema debe evitar modificar palabras correctas y debe
+conservar las diferentes alternativas cuando existan varios
+candidatos con la misma distancia.
+
+Además, una palabra que no aparece en el vocabulario
+almacenado no necesariamente está mal escrita.
+
+### Alternativas
+1. Reemplazar automáticamente cada palabra por el candidato
+   con menor distancia.
+2. Seleccionar el primer candidato cuando existan empates.
+3. Conservar las palabras válidas y generar sugerencias,
+   manteniendo las alternativas cuando exista ambigüedad.
+
+### Decisión
+Implementar el corrector ortográfico en corrector.nim,
+utilizando el vocabulario español de SQLite y la distancia
+de Levenshtein.
+
+Agregar la función cargarVocabularioEspanol en base_datos.nim
+para consultar las palabras almacenadas en la versión del
+conocimiento seleccionada.
+
+Complementar el vocabulario con las palabras numéricas
+almacenadas en la tabla reglas.
+
+El proceso de evaluación seguirá este orden:
+
+1. Buscar una coincidencia exacta.
+2. Buscar coincidencias mediante claves sin tildes.
+3. Calcular la distancia de Levenshtein.
+4. Conservar los candidatos con menor distancia.
+5. Identificar si existe una sugerencia única o un empate.
+
+Se establecieron inicialmente los siguientes límites:
+
+| Longitud de la palabra | Distancia máxima |
+|---|---:|
+| De 1 a 3 caracteres | 0 |
+| De 4 a 7 caracteres | 1 |
+| 8 caracteres o más | 2 |
+
+Estos límites corresponden a una decisión conservadora
+del diseño y podrán ajustarse posteriormente.
+
+Los resultados se clasifican en cinco estados:
+
+- ecValida: existe una coincidencia exacta.
+- ecEquivalente: existe una coincidencia mediante la clave
+  de búsqueda sin tildes.
+- ecSugerida: existe un único candidato cercano.
+- ecAmbigua: existen varias alternativas.
+- ecDesconocida: no se encontraron candidatos dentro de
+  los límites establecidos.
+
+Por el momento, las correcciones se presentan como
+sugerencias y no se aplican automáticamente.
+
+### Justificación
+Una palabra válida no debe modificarse solamente porque
+exista otra palabra similar.
+
+Por ejemplo, “caza” y “casa” tienen una distancia de uno,
+pero ambas pueden ser palabras válidas.
+
+También existen palabras cuya interpretación cambia según
+la posición de la tilde, como “envío” y “envió”.
+
+Conservar los candidatos permite que las siguientes fases
+del procesamiento puedan resolver las ambigüedades mediante
+el contexto de la oración.
+
+Limitar la distancia de Levenshtein según la longitud de
+las palabras reduce la cantidad de sugerencias poco confiables.
+
+### Prueba
+Se plantea utilizar prueba_corrector.nim para verificar
+los siguientes casos con un vocabulario controlado:
+
+| Entrada | Resultado esperado |
+|---|---|
+| agua | Palabra válida |
+| aguat | Sugerencia: agua |
+| llegn | Sugerencia: llegan |
+| cuando | Equivalencia: cuándo |
+| envio | Ambigüedad: envío y envió |
+| pato | Ambigüedad: gato y rato |
+| caza | Conservar la palabra |
+| xyz | Palabra desconocida |
+
+También se debe comprobar la conexión con el vocabulario
+real de SQLite mediante el reconocimiento de “agua” y
+la equivalencia entre “dieciseis” y “dieciséis”.
+
+### Estado y resultado
+En desarrollo. Pendiente de confirmar el resultado de
+las pruebas del corrector ortográfico.
+
+También queda pendiente incorporar las formas verbales
+válidas al proceso de evaluación y registrar las
+correcciones aceptadas en SQLite.
+
+No se realizarán sustituciones automáticas mientras no se
+disponga de información suficiente para resolver las
+ambigüedades.
