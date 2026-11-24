@@ -31,12 +31,14 @@ Comprobar que el conversor genera:
 Comprobar también la conversión inversa.
 
 ### Estado y resultado
-Pendiente: el conversor todavía no está implementado.
+Pendiente: el conversor de numeración de Kethari
+todavía no está implementado.
+
 
 ## D002 — Tildes y versiones del conocimiento
 
 **Fecha:** 2026-11-24
-**Responsables:**Natalia Velez Orjuela 
+**Responsables:** Natalia Velez Orjuela
 
 ### Problema
 Aceptar entradas sin tildes sin perder información del texto
@@ -59,8 +61,161 @@ Las versiones permiten conservar el conocimiento usado anteriormente.
 
 ### Prueba y resultado
 La consulta de reglas devuelve 32 para inicial-1 y 42 para
-normalizacion-1. La comprobación de claves foráneas no devuelve errores.
+normalizacion-1. La comprobación de claves foráneas no devuelve
+errores.
 
 Se verificó en Nim la separación de signos y la conservación de
 tildes. La pregunta 8, procesada con normalizacion-1, almacenó
 “¿ cuándo vendrán ustedes ?” y conservó el texto original.
+
+
+## D003 — Vocabulario numérico del español
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El sistema necesita reconocer números escritos en español,
+incluyendo palabras con tildes, variantes de género y palabras
+que pueden tener más de una interpretación.
+
+### Alternativas
+1. Escribir directamente el vocabulario numérico en el código Nim.
+2. Almacenar el vocabulario como reglas en SQLite y consultarlo
+   desde Nim.
+
+### Decisión
+Almacenar el vocabulario numérico en SQLite mediante una nueva
+versión del conocimiento llamada numeros-1.
+
+Clasificar las palabras numéricas en los siguientes grupos:
+- Cero.
+- Unidades.
+- Unidades ambiguas.
+- Números simples.
+- Decenas.
+- Centenas.
+- Centenas exactas.
+- Millares.
+- Conectores.
+
+También se establecen los límites mínimo y máximo de las
+cantidades admitidas, correspondientes a 0 y 9999.
+
+### Justificación
+Guardar el vocabulario en la base de datos permite modificar
+o ampliar el conocimiento sin tener que cambiar directamente
+el código fuente.
+
+La clasificación facilita la construcción de números compuestos.
+
+Se decidió utilizar Option en Nim para diferenciar una palabra
+desconocida, un número con valor cero y un conector sin valor
+numérico.
+
+Las palabras “un” y “una” se clasifican como ambiguas porque
+pueden funcionar como artículos o como números.
+
+### Prueba y resultado
+Se verificó la carga de numeros-1, obteniendo 105 reglas,
+104 entradas léxicas y 16 dígitos.
+
+La comprobación de integridad y claves foráneas no presentó
+errores.
+
+Mediante prueba_numeros.nim se comprobó el reconocimiento de:
+- quince
+- dieciseis
+- VEINTIDÓS
+- cero
+- un
+- una
+- ciento
+- quinientas
+- mil
+
+También se comprobó el reconocimiento del conector “y” y el
+tratamiento de “agua” como palabra no numérica.
+
+### Estado
+Implementado.
+
+
+## D004 — Composición de números en español
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+Reconocer palabras numéricas de manera individual no es
+suficiente para interpretar cantidades compuestas como
+“treinta y dos” o “dos mil quince”.
+
+También es necesario evitar que el programa acepte expresiones
+numéricas incorrectas.
+
+### Alternativas
+1. Sumar directamente los valores de las palabras reconocidas.
+2. Aplicar reglas de composición según el grupo numérico
+   al que pertenece cada palabra.
+
+### Decisión
+Implementar funciones en numeros.nim para convertir unidades,
+decenas, centenas y millares.
+
+Utilizar el vocabulario almacenado en SQLite y comprobar que
+el resultado se encuentre entre 0 y 9999.
+
+Mantener la ambigüedad de “un” y “una” cuando aparecen de
+manera aislada.
+
+Rechazar las expresiones que no cumplan con las reglas
+de composición implementadas.
+
+### Justificación
+Sumar directamente los valores permitiría aceptar expresiones
+incorrectas como “treinta y quince”.
+
+Separar el procesamiento de decenas, centenas y millares
+facilita la validación de las cantidades y permite organizar
+el código en funciones más pequeñas.
+
+Además, consultar los límites desde SQLite evita establecerlos
+directamente en el código del conversor.
+
+### Prueba
+Se creó prueba_composicion.nim para comprobar expresiones
+válidas, inválidas y ambiguas.
+
+Algunos casos válidos son:
+- cero → 0
+- quince → 15
+- dieciseis → 16
+- treinta y dos → 32
+- ciento cinco → 105
+- doscientos quince → 215
+- mil → 1000
+- dos mil quince → 2015
+- dos mil trescientos cuarenta y cinco → 2345
+- nueve mil novecientos noventa y nueve → 9999
+
+Algunos casos inválidos son:
+- treinta y quince
+- treinta dos
+- cien cinco
+- ciento
+- dos mil mil
+- uno mil
+- diez mil
+- mil cero
+
+También se comprueba que “un” y “una” no se conviertan
+automáticamente cuando aparecen de manera aislada.
+
+### Estado y resultado
+La composición numérica se encuentra implementada en
+numeros.nim y cuenta con pruebas automáticas.
+
+Queda pendiente integrar el reconocimiento de cantidades
+dentro de oraciones completas, conservando las posiciones
+de las palabras y sus posibles ambigüedades.
