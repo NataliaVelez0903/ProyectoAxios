@@ -156,3 +156,22 @@ proc cargarReglasNumericas*(
       clave: fila[0],
       valor: fila[1]
     ))
+
+proc cargarVocabularioEspanol*(
+  db: DbConn,
+  versionId: string
+): seq[string] =
+
+  let filas = db.getAllRows(
+    sql"""
+      SELECT DISTINCT forma
+      FROM entradas_lexicas
+      WHERE version_id = ?
+        AND idioma = 'es'
+      ORDER BY forma
+    """,
+    versionId
+  )
+
+  for fila in filas:
+    result.add(fila[0])

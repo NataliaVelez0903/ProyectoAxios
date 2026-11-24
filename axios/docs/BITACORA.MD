@@ -429,11 +429,14 @@ También se comprobó que la distancia sea simétrica.
 Resultado: Pruebas de Levenshtein: OK.
 
 ### Estado
-Implementado y probado.
+implementado y probado.
 
-El algoritmo se utilizará en el corrector ortográfico para
-comparar las palabras ingresadas con el vocabulario almacenado
-en SQLite.
+El corrector consulta el vocabulario de SQLite, conserva las
+palabras reconocidas como válidas y mantiene las alternativas
+cuando existe ambigüedad.
+
+Queda pendiente incorporar las formas verbales al vocabulario
+y registrar las correcciones aceptadas.
 
 
 ## D008 — Corrección ortográfica y manejo de ambigüedades
@@ -540,13 +543,13 @@ real de SQLite mediante el reconocimiento de “agua” y
 la equivalencia entre “dieciseis” y “dieciséis”.
 
 ### Estado y resultado
-En desarrollo. Pendiente de confirmar el resultado de
-las pruebas del corrector ortográfico.
+Implementado y probado.
 
-También queda pendiente incorporar las formas verbales
-válidas al proceso de evaluación y registrar las
-correcciones aceptadas en SQLite.
+Se verificó la conservación de palabras válidas, la búsqueda
+sin tildes, las sugerencias de corrección y el manejo de empates.
 
-No se realizarán sustituciones automáticas mientras no se
-disponga de información suficiente para resolver las
-ambigüedades.
+Resultado: Pruebas del corrector: OK.
+
+Queda pendiente incorporar las formas verbales válidas al
+proceso de evaluación y registrar las correcciones aceptadas
+en SQLite.
