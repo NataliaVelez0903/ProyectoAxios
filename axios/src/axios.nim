@@ -24,8 +24,14 @@ proc main() =
 
   let versionId = obtenerVersion(db, nombreVersion)
 
+  let reglas = cargarReglasNormalizacion(
+    db,
+    versionId
+  )
+
   echo "Proyecto Axios"
   echo "Version de conocimiento: ", nombreVersion
+  echo "Reglas de normalizacion: ", reglas.len
 
   stdout.write("Escribe una pregunta: ")
   let textoOriginal = stdin.readLine()
@@ -36,9 +42,17 @@ proc main() =
     textoOriginal
   )
 
-  let textoNormalizado = normalizarBasico(textoOriginal)
+  let textoNormalizado = normalizar(
+    textoOriginal,
+    reglas
+  )
 
-  guardarNormalizacionBasica(
+  let claveBusqueda = crearClaveBusqueda(
+    textoNormalizado,
+    reglas
+  )
+
+  guardarNormalizacion(
     db,
     preguntaId,
     textoNormalizado
@@ -47,7 +61,8 @@ proc main() =
   echo ""
   echo "Pregunta registrada con ID: ", preguntaId
   echo "Texto original: ", textoOriginal
-  echo "Normalizacion basica: ", textoNormalizado
+  echo "Texto normalizado: ", textoNormalizado
+  echo "Clave de busqueda: ", claveBusqueda
   echo "Estado: pendiente de las siguientes fases"
 
 when isMainModule:

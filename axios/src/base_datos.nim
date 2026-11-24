@@ -53,7 +53,7 @@ proc registrarPregunta*(
   )
 
 
-proc guardarNormalizacionBasica*(
+proc guardarNormalizacion*(
   db: DbConn,
   preguntaId: int64,
   textoNormalizado: string
@@ -110,3 +110,26 @@ proc guardarNormalizacionBasica*(
   except CatchableError:
     db.exec(sql"ROLLBACK")
     raise
+
+proc cargarReglasNormalizacion*(
+  db: DbConn,
+  versionId: string
+): seq[tuple[clave, valor: string]] =
+  let filas = db.getAllRows(
+    sql"""
+      SELECT clave, valor
+      FROM reglas
+      WHERE version_id = ?
+        AND idioma = 'es'
+        AND estado = 'documentada'
+        AND clave LIKE 'normalizacion.%'
+      ORDER BY length(clave) DESC, clave
+    """,
+    versionId
+  )
+
+  for fila in filas:
+    result.add((
+      clave: fila[0],
+      valor: fila[1]
+    ))
