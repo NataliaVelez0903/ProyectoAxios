@@ -1,0 +1,112 @@
+import std/os
+import db_connector/db_sqlite
+
+proc abrirBase*(ruta: string): DbConn =
+  if not fileExists(ruta):
+    raise newException(
+      IOError,
+      "No existe la base: " & ruta
+    )
+
+  result = open(ruta, "", "", "")
+
+  try:
+    result.exec(sql"PRAGMA foreign_keys = ON")
+  except CatchableError:
+    result.close()
+    raise
+
+proc cerrarBase*(db: DbConn) =
+  db.close()
+
+proc obtenerVersion*(db: DbConn, nombre: string): string =
+  result = db.getValue(
+    sql"""
+      SELECT id
+      FROM versiones_conocimiento
+      WHERE nombre = ?
+    """,
+    nombre
+  )
+
+  if result.len == 0:
+    raise newException(
+      ValueError,
+      "No existe la version de conocimiento: " & nombre
+    )
+
+proc registrarPregunta*(
+  db: DbConn,
+  versionId: string,
+  texto: string
+): int64 =
+  result = db.insertID(
+    sql"""
+      INSERT INTO preguntas (
+        version_id,
+        texto_original
+      )
+      VALUES (?, ?)
+    """,
+    versionId,
+    texto
+  )
+
+
+proc guardarNormalizacionBasica*(
+  db: DbConn,
+  preguntaId: int64,
+  textoNormalizado: string
+) =
+  db.exec(sql"BEGIN IMMEDIATE")
+
+  try:
+    let filas = db.execAffectedRows(
+      sql"""
+        UPDATE preguntas
+        SET texto_normalizado = ?
+        WHERE id = ?
+          AND estado = 'pendiente'
+      """,
+      textoNormalizado,
+      preguntaId
+    )
+
+    if filas != 1:
+      raise newException(
+        ValueError,
+        "La pregunta no existe o ya no esta pendiente"
+      )
+
+    db.exec(
+      sql"""
+        INSERT INTO trazas (
+          pregunta_id,
+          paso,
+          fase,
+          entrada,
+          salida,
+          estado
+        )
+        SELECT
+          p.id,
+          (
+            SELECT COALESCE(MAX(t.paso), 0) + 1
+            FROM trazas AS t
+            WHERE t.pregunta_id = p.id
+          ),
+          'normalizacion_basica',
+          p.texto_original,
+          p.texto_normalizado,
+          'ok'
+        FROM preguntas AS p
+        WHERE p.id = ?
+      """,
+      preguntaId
+    )
+
+    db.exec(sql"COMMIT")
+
+  except CatchableError:
+    db.exec(sql"ROLLBACK")
+    raise
