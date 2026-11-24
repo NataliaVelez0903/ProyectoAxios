@@ -4,7 +4,9 @@ Proyecto de Procesadores de Lenguaje desarrollado en Nim.
 
 ## Estado actual
 
-El programa recibe una frase y la muestra en pantalla.
+El programa se conecta a SQLite, registra preguntas y realiza
+normalización básica de mayúsculas y espacios, conservando el
+texto original y guardando una traza.
 
 ## Ejecucion
 

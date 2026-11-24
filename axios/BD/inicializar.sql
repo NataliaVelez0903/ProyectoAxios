@@ -11,3 +11,4 @@
 .read categorias_gramaticales.sql
 .read numeros.sql
 .read finalizar_bd.sql
+.read normalizacion_v1.sql
