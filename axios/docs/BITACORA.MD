@@ -36,7 +36,7 @@ Pendiente: el conversor todavía no está implementado.
 ## D002 — Tildes y versiones del conocimiento
 
 **Fecha:** 2026-11-24
-**Responsables:** completar con los integrantes que participaron.
+**Responsables:**Natalia Velez Orjuela 
 
 ### Problema
 Aceptar entradas sin tildes sin perder información del texto
@@ -61,4 +61,6 @@ Las versiones permiten conservar el conocimiento usado anteriormente.
 La consulta de reglas devuelve 32 para inicial-1 y 42 para
 normalizacion-1. La comprobación de claves foráneas no devuelve errores.
 
-La prueba del comportamiento de estas reglas en Nim está pendiente.
+Se verificó en Nim la separación de signos y la conservación de
+tildes. La pregunta 8, procesada con normalizacion-1, almacenó
+“¿ cuándo vendrán ustedes ?” y conservó el texto original.

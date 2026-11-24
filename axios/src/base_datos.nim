@@ -133,3 +133,26 @@ proc cargarReglasNormalizacion*(
       clave: fila[0],
       valor: fila[1]
     ))
+
+proc cargarReglasNumericas*(
+  db: DbConn,
+  versionId: string
+): seq[tuple[clave, valor: string]] =
+  let filas = db.getAllRows(
+    sql"""
+      SELECT clave, valor
+      FROM reglas
+      WHERE version_id = ?
+        AND idioma = 'es'
+        AND estado = 'documentada'
+        AND clave LIKE 'numero.%'
+      ORDER BY clave
+    """,
+    versionId
+  )
+
+  for fila in filas:
+    result.add((
+      clave: fila[0],
+      valor: fila[1]
+    ))
