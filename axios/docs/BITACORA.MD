@@ -699,3 +699,83 @@ Implementado.
 
 Queda pendiente reconocer perífrasis verbales e integrar
 la morfología con el corrector ortográfico.
+
+## D011 — Reconocimiento de perífrasis verbales
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El análisis individual de verbos no permite reconocer
+construcciones formadas por varias palabras, como
+"van a llegar".
+
+Es necesario identificar estas construcciones conservando
+los tokens originales y sus posiciones.
+
+### Alternativas
+1. Analizar cada verbo de manera independiente.
+2. Reemplazar los componentes por una única forma verbal.
+3. Reconocer la construcción y almacenar su interpretación
+   sin modificar los tokens originales.
+
+### Decisión
+Crear la versión morfologia-3 e incorporar cuatro reglas
+para reconocer la construcción ir + a + infinitivo.
+
+Implementar el módulo perifrasis.nim para identificar:
+
+- Verbo auxiliar.
+- Verbo principal.
+- Raíz base del verbo principal.
+- Persona.
+- Número.
+- Posible interpretación temporal.
+- Posiciones inicial y final.
+- Tokens que forman la construcción.
+
+Reconocer el auxiliar en presente e imperfecto.
+
+Conservar la propiedad requiereContexto para indicar
+que la interpretación todavía puede depender del
+contexto de la oración.
+
+### Justificación
+Construcciones como "van a llegar" pueden expresar una
+acción futura que no se reconoce analizando únicamente
+las palabras de manera independiente.
+
+Conservar los tokens y las posibles interpretaciones
+permite entregar información completa al analizador
+sintáctico sin asumir sus responsabilidades.
+
+Almacenar las reglas en SQLite permite mantener
+versionado el conocimiento del español.
+
+### Prueba y resultado
+Se creó prueba_perifrasis.nim para verificar:
+
+- voy a llegar
+- vas a hablar
+- va a enviar
+- vamos a escuchar
+- van a venir
+- van a llegar
+- iban a llegar
+
+También se comprobaron las posiciones dentro de las
+oraciones, las construcciones incompletas y el
+reconocimiento de varias perífrasis en una misma oración.
+
+La versión morfologia-3 incorpora cuatro reglas nuevas
+sobre las 357 reglas de morfologia-2, para un total
+esperado de 361 reglas.
+
+Las pruebas del módulo finalizaron correctamente.
+
+### Estado
+Implementado y probado.
+
+Queda pendiente integrar la morfología verbal con el
+corrector ortográfico, consolidar los resultados de los
+módulos y preparar la entrega al analizador sintáctico.
