@@ -219,3 +219,66 @@ numeros.nim y cuenta con pruebas automáticas.
 Queda pendiente integrar el reconocimiento de cantidades
 dentro de oraciones completas, conservando las posiciones
 de las palabras y sus posibles ambigüedades.
+
+
+## D005 — Diseño del AFD léxico y posiciones
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El sistema necesita separar las oraciones en unidades léxicas
+para que puedan ser procesadas por las siguientes fases.
+
+También es necesario conservar las posiciones de los tokens
+para registrar correcciones y posibles errores.
+
+### Alternativas
+1. Utilizar expresiones regulares.
+2. Utilizar un generador automático de analizadores léxicos.
+3. Construir manualmente un autómata finito determinista.
+
+### Decisión
+Implementar un AFD manual en Nim, dentro del archivo lexico.nim.
+
+El analizador reconoce cuatro tipos de tokens:
+- Palabras.
+- Números.
+- Signos.
+- Elementos desconocidos.
+
+Cada token almacena su tipo, lexema, posición inicial y
+posición final.
+
+Las posiciones comienzan en cero y el extremo final es
+exclusivo. Se trabaja con caracteres Unicode sobre el texto
+normalizado.
+
+### Justificación
+Construir el AFD manualmente permite controlar las transiciones
+entre estados y cumplir con los requisitos del proyecto.
+
+El uso de Unicode permite manejar correctamente las tildes,
+la ñ y los signos de interrogación del español.
+
+Conservar las posiciones facilita el registro posterior de
+correcciones y errores sin perder la ubicación de los tokens.
+
+### Prueba y resultado
+Se ejecutó prueba_lexico.nim para verificar:
+
+- Reconocimiento de palabras con tildes.
+- Reconocimiento de números escritos con dígitos.
+- Separación de signos de puntuación.
+- Posiciones iniciales y finales.
+- Identificación de caracteres desconocidos.
+- Identificación de combinaciones de letras y números.
+- Procesamiento de entradas vacías.
+
+Resultado: Pruebas del AFD lexico: OK.
+
+### Estado
+Implementado y probado.
+
+Queda pendiente integrar el AFD con el reconocimiento de
+números compuestos y las siguientes fases del procesamiento.
