@@ -779,3 +779,69 @@ Implementado y probado.
 Queda pendiente integrar la morfología verbal con el
 corrector ortográfico, consolidar los resultados de los
 módulos y preparar la entrega al analizador sintáctico.
+
+
+## D012 — Integración del análisis de palabras
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+Los módulos de normalización, análisis léxico, números,
+corrección ortográfica y morfología funcionaban de manera
+independiente.
+
+El corrector tampoco reconocía todas las conjugaciones
+verbales válidas.
+
+### Alternativas
+1. Integrar toda la lógica directamente en axios.nim.
+2. Crear un módulo independiente que coordine las fases
+   de análisis de palabras.
+
+### Decisión
+Crear analisis_palabras.nim para integrar los módulos
+desarrollados.
+
+Incorporar las formas verbales generadas al vocabulario
+del corrector ortográfico.
+
+Utilizar la estructura ResultadoAnalisis para conservar:
+- Texto original.
+- Texto normalizado.
+- Tokens con sus posiciones.
+- Cantidades numéricas.
+- Sugerencias ortográficas.
+- Interpretaciones morfológicas.
+- Posibles perífrasis verbales.
+
+No modificar automáticamente los tokens ni seleccionar
+una interpretación cuando exista ambigüedad.
+
+### Justificación
+Centralizar el análisis en un módulo independiente
+facilita las pruebas y permite entregar sus resultados
+al analizador sintáctico sin depender de su implementación.
+
+Incorporar las conjugaciones al vocabulario evita que
+el corrector sugiera modificar formas verbales válidas.
+
+### Prueba y resultado
+Se creó prueba_integracion.nim para verificar el
+funcionamiento conjunto de los módulos.
+
+Se comprobaron cantidades dentro de oraciones,
+conjugaciones válidas, sugerencias ortográficas,
+perífrasis y ambigüedades como "fui", "hablamos"
+y "envio".
+
+También se verificó la conservación de los tokens
+y el procesamiento de entradas vacías.
+
+Resultado: Pruebas de integracion: OK.
+
+### Estado
+Implementado y probado.
+
+Queda pendiente registrar las correcciones aceptadas
+en SQLite y preparar la entrega a Santiago.
