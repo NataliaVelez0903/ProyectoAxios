@@ -25,14 +25,18 @@ La señal “ti-vo” representa seis:
 
 ### Prueba
 Comprobar que el conversor genera:
+
 - 6 → ti-vo
 - 15 → ra-sel
 
 Comprobar también la conversión inversa.
 
 ### Estado y resultado
-Pendiente: el conversor de numeración de Kethari
-todavía no está implementado.
+La decisión sobre el sistema de numeración se encuentra
+documentada.
+
+La implementación del conversor de Kethari corresponde
+a la fase de generación de traducciones.
 
 
 ## D002 — Tildes y versiones del conocimiento
@@ -50,6 +54,7 @@ original ni cambiar la interpretación de preguntas anteriores.
 
 ### Decisión
 Conservar las tildes y la ñ en el texto analizado.
+
 Configurar equivalencias sin acentos para las búsquedas y
 separar los signos sin eliminarlos.
 
@@ -57,16 +62,24 @@ Guardar estas reglas en normalizacion-1, conservando inicial-1.
 
 ### Justificación
 Eliminar las tildes puede confundir formas como envío y envió.
-Las versiones permiten conservar el conocimiento usado anteriormente.
+
+Las versiones permiten conservar el conocimiento utilizado
+anteriormente.
 
 ### Prueba y resultado
 La consulta de reglas devuelve 32 para inicial-1 y 42 para
-normalizacion-1. La comprobación de claves foráneas no devuelve
-errores.
+normalizacion-1.
 
-Se verificó en Nim la separación de signos y la conservación de
-tildes. La pregunta 8, procesada con normalizacion-1, almacenó
+La comprobación de claves foráneas no devuelve errores.
+
+Se verificó en Nim la separación de signos y la conservación
+de tildes.
+
+La pregunta 8, procesada con normalizacion-1, almacenó
 “¿ cuándo vendrán ustedes ?” y conservó el texto original.
+
+### Estado
+Implementado y probado.
 
 
 ## D003 — Vocabulario numérico del español
@@ -89,6 +102,7 @@ Almacenar el vocabulario numérico en SQLite mediante una nueva
 versión del conocimiento llamada numeros-1.
 
 Clasificar las palabras numéricas en los siguientes grupos:
+
 - Cero.
 - Unidades.
 - Unidades ambiguas.
@@ -124,6 +138,7 @@ La comprobación de integridad y claves foráneas no presentó
 errores.
 
 Mediante prueba_numeros.nim se comprobó el reconocimiento de:
+
 - quince
 - dieciseis
 - VEINTIDÓS
@@ -138,7 +153,7 @@ También se comprobó el reconocimiento del conector “y” y el
 tratamiento de “agua” como palabra no numérica.
 
 ### Estado
-Implementado.
+Implementado y probado.
 
 
 ## D004 — Composición de números en español
@@ -183,11 +198,12 @@ el código en funciones más pequeñas.
 Además, consultar los límites desde SQLite evita establecerlos
 directamente en el código del conversor.
 
-### Prueba
+### Prueba y resultado
 Se creó prueba_composicion.nim para comprobar expresiones
 válidas, inválidas y ambiguas.
 
 Algunos casos válidos son:
+
 - cero → 0
 - quince → 15
 - dieciseis → 16
@@ -200,6 +216,7 @@ Algunos casos válidos son:
 - nueve mil novecientos noventa y nueve → 9999
 
 Algunos casos inválidos son:
+
 - treinta y quince
 - treinta dos
 - cien cinco
@@ -212,13 +229,11 @@ Algunos casos inválidos son:
 También se comprueba que “un” y “una” no se conviertan
 automáticamente cuando aparecen de manera aislada.
 
-### Estado y resultado
-La composición numérica se encuentra implementada en
-numeros.nim y cuenta con pruebas automáticas.
+### Estado
+Implementado y probado.
 
-Queda pendiente integrar el reconocimiento de cantidades
-dentro de oraciones completas, conservando las posiciones
-de las palabras y sus posibles ambigüedades.
+La integración del reconocimiento numérico dentro de
+oraciones completas se desarrolla en la decisión D006.
 
 
 ## D005 — Diseño del AFD léxico y posiciones
@@ -242,6 +257,7 @@ para registrar correcciones y posibles errores.
 Implementar un AFD manual en Nim, dentro del archivo lexico.nim.
 
 El analizador reconoce cuatro tipos de tokens:
+
 - Palabras.
 - Números.
 - Signos.
@@ -280,8 +296,6 @@ Resultado: Pruebas del AFD lexico: OK.
 ### Estado
 Implementado y probado.
 
-Queda pendiente integrar el AFD con el reconocimiento de
-números compuestos y las siguientes fases del procesamiento.
 
 ## D006 — Integración de números en oraciones
 
@@ -308,6 +322,7 @@ Conservar los tokens originales y registrar el valor numérico,
 las posiciones y los tokens que forman cada cantidad.
 
 Clasificar las expresiones numéricas en tres estados:
+
 - Válido.
 - Ambiguo.
 - No convertido.
@@ -356,9 +371,11 @@ Resultado: Pruebas de numeros en oraciones: OK.
 ### Estado
 Implementado y probado.
 
-Queda pendiente integrar el módulo con el programa principal.
-También queda pendiente el tratamiento de números escritos
-con separadores de miles.
+La integración con los demás módulos de análisis se
+desarrolla en la decisión D012.
+
+No se contempla todavía el reconocimiento de cantidades
+escritas con separadores de miles.
 
 
 ## D007 — Distancia de Levenshtein
@@ -387,6 +404,7 @@ mínima de operaciones necesarias para transformar una palabra
 en otra.
 
 Las operaciones permitidas son:
+
 - Inserción de caracteres.
 - Eliminación de caracteres.
 - Sustitución de caracteres.
@@ -412,31 +430,28 @@ pero no garantiza que una palabra deba ser corregida.
 Se creó prueba_levenshtein.nim para verificar los siguientes
 casos:
 
-- agua → agua: distancia 0.
-- aguat → agua: distancia 1.
-- llegn → llegan: distancia 1.
-- caza → casa: distancia 1.
-- agau → agua: distancia 2.
-- paz → agua: distancia 4.
-- camion → camión: distancia 1.
-- ano → año: distancia 1.
-- Cadena vacía → agua: distancia 4.
-- agua → cadena vacía: distancia 4.
-- Cadena vacía → cadena vacía: distancia 0.
+| Palabra A | Palabra B | Distancia |
+|---|---|---:|
+| agua | agua | 0 |
+| aguat | agua | 1 |
+| llegn | llegan | 1 |
+| caza | casa | 1 |
+| agau | agua | 2 |
+| paz | agua | 4 |
+| camion | camión | 1 |
+| ano | año | 1 |
+| Cadena vacía | agua | 4 |
+| agua | Cadena vacía | 4 |
+| Cadena vacía | Cadena vacía | 0 |
 
 También se comprobó que la distancia sea simétrica.
 
 Resultado: Pruebas de Levenshtein: OK.
 
+Commit: faaf090.
+
 ### Estado
-implementado y probado.
-
-El corrector consulta el vocabulario de SQLite, conserva las
-palabras reconocidas como válidas y mantiene las alternativas
-cuando existe ambigüedad.
-
-Queda pendiente incorporar las formas verbales al vocabulario
-y registrar las correcciones aceptadas.
+Implementado y probado.
 
 
 ## D008 — Corrección ortográfica y manejo de ambigüedades
@@ -474,7 +489,7 @@ conocimiento seleccionada.
 Complementar el vocabulario con las palabras numéricas
 almacenadas en la tabla reglas.
 
-El proceso de evaluación seguirá este orden:
+El proceso de evaluación sigue este orden:
 
 1. Buscar una coincidencia exacta.
 2. Buscar coincidencias mediante claves sin tildes.
@@ -490,9 +505,6 @@ Se establecieron inicialmente los siguientes límites:
 | De 4 a 7 caracteres | 1 |
 | 8 caracteres o más | 2 |
 
-Estos límites corresponden a una decisión conservadora
-del diseño y podrán ajustarse posteriormente.
-
 Los resultados se clasifican en cinco estados:
 
 - ecValida: existe una coincidencia exacta.
@@ -503,8 +515,8 @@ Los resultados se clasifican en cinco estados:
 - ecDesconocida: no se encontraron candidatos dentro de
   los límites establecidos.
 
-Por el momento, las correcciones se presentan como
-sugerencias y no se aplican automáticamente.
+Las correcciones se presentan como sugerencias y no se
+aplican automáticamente.
 
 ### Justificación
 Una palabra válida no debe modificarse solamente porque
@@ -523,36 +535,42 @@ el contexto de la oración.
 Limitar la distancia de Levenshtein según la longitud de
 las palabras reduce la cantidad de sugerencias poco confiables.
 
-### Prueba
-Se plantea utilizar prueba_corrector.nim para verificar
-los siguientes casos con un vocabulario controlado:
+### Prueba y resultado
+Se ejecutó prueba_corrector.nim.
 
-| Entrada | Resultado esperado |
-|---|---|
-| agua | Palabra válida |
-| aguat | Sugerencia: agua |
-| llegn | Sugerencia: llegan |
-| cuando | Equivalencia: cuándo |
-| envio | Ambigüedad: envío y envió |
-| pato | Ambigüedad: gato y rato |
-| caza | Conservar la palabra |
-| xyz | Palabra desconocida |
+Se cargaron 99 palabras utilizando el vocabulario y las
+reglas numéricas de SQLite.
 
-También se debe comprobar la conexión con el vocabulario
-real de SQLite mediante el reconocimiento de “agua” y
-la equivalencia entre “dieciseis” y “dieciséis”.
+Con un vocabulario controlado se obtuvieron los siguientes
+resultados:
 
-### Estado y resultado
-Implementado y probado.
+| Entrada | Estado | Distancia | Candidatos |
+|---|---|---:|---|
+| agua | ecValida | 0 | agua |
+| aguat | ecSugerida | 1 | agua |
+| llegn | ecSugerida | 1 | llegan |
+| cuando | ecEquivalente | 0 | cuándo |
+| envio | ecAmbigua | 0 | envío, envió |
+| pato | ecAmbigua | 1 | gato, rato |
+| caza | ecValida | 0 | caza |
+| xyz | ecDesconocida | -1 | Ninguno |
 
-Se verificó la conservación de palabras válidas, la búsqueda
-sin tildes, las sugerencias de corrección y el manejo de empates.
+También se comprobó la conexión con el vocabulario real
+de SQLite y el reconocimiento de palabras numéricas.
 
 Resultado: Pruebas del corrector: OK.
 
-Queda pendiente incorporar las formas verbales válidas al
-proceso de evaluación y registrar las correcciones aceptadas
-en SQLite.
+Commit: 112830e.
+
+### Estado
+Implementado y probado.
+
+La incorporación de formas verbales al corrector se
+desarrolla en la decisión D012.
+
+El registro de correcciones aceptadas se desarrolla
+en la decisión D013.
+
 
 ## D009 — Morfología verbal regular
 
@@ -579,8 +597,34 @@ Incorporar 72 reglas correspondientes a los grupos ar,
 er e ir, cuatro tiempos verbales y seis combinaciones
 de persona y número.
 
+Los tiempos verbales admitidos son:
+
+- Presente.
+- Pretérito perfecto simple.
+- Pretérito imperfecto.
+- Futuro simple.
+
 Implementar el módulo morfologia.nim para generar
-conjugaciones e identificar sus características.
+conjugaciones e identificar:
+
+- Forma verbal.
+- Infinitivo.
+- Raíz base.
+- Terminación.
+- Persona.
+- Número.
+- Tiempo verbal.
+
+Inicialmente se reconocen los siguientes verbos:
+
+- escuchar
+- esperar
+- hablar
+- llegar
+- visitar
+
+También se contempla el ajuste ortográfico de los verbos
+terminados en gar, como llegar a llegué.
 
 Conservar todas las interpretaciones cuando una forma
 verbal sea ambigua.
@@ -592,12 +636,9 @@ sin almacenar individualmente cada forma verbal.
 Mantener las reglas en SQLite facilita la ampliación
 del conocimiento.
 
-Una palabra como "hablamos" puede representar presente
+Una palabra como “hablamos” puede representar presente
 o pretérito, por lo que no se debe seleccionar una
 interpretación sin considerar el contexto.
-
-También se contempla el ajuste ortográfico de llegar
-a llegué.
 
 ### Prueba y resultado
 La versión morfologia-1 contiene 177 reglas, de las
@@ -613,11 +654,21 @@ las entradas sin tildes y las posibles ambigüedades.
 Se generan 125 registros morfológicos correspondientes
 a cinco infinitivos y sus conjugaciones.
 
-### Estado
-Implementado.
+Algunos ejemplos son:
 
-Queda pendiente incorporar los verbos irregulares,
-las perífrasis verbales y la integración con el corrector.
+| Forma | Infinitivo | Persona | Número | Tiempo |
+|---|---|---:|---|---|
+| llegas | llegar | 2 | Singular | Presente |
+| llegaron | llegar | 3 | Plural | Pretérito |
+| llegaban | llegar | 3 | Plural | Imperfecto |
+| llegarán | llegar | 3 | Plural | Futuro |
+| escuchan | escuchar | 3 | Plural | Presente |
+| llegué | llegar | 1 | Singular | Pretérito |
+
+También se comprueba la ambigüedad de “hablamos” y “llego”.
+
+### Estado
+Implementado y probado según la confirmación de las pruebas.
 
 
 ## D010 — Morfología verbal irregular
@@ -630,7 +681,7 @@ No todos los verbos del español pueden conjugarse mediante
 las terminaciones de los verbos regulares.
 
 Aplicar las mismas reglas a todos los verbos produciría
-formas incorrectas como "quero" o "veno".
+formas incorrectas como “quero” o “veno”.
 
 ### Alternativas
 1. Aplicar reglas regulares a todos los verbos.
@@ -642,18 +693,27 @@ Crear la versión morfologia-2 para incorporar la clasificación
 de los verbos y sus conjugaciones explícitas.
 
 Se incluyen 12 reglas de clasificación verbal y 168 reglas
-correspondientes a las conjugaciones de enviar, estar,
-querer, ser, venir, ver e ir.
+correspondientes a las conjugaciones de:
+
+- enviar
+- estar
+- querer
+- ser
+- venir
+- ver
+- ir
 
 El verbo enviar se almacena explícitamente por sus
 particularidades de acentuación.
 
 El verbo ir se incorpora para reconocer construcciones
-verbales como "van a llegar".
+verbales como “van a llegar”.
 
 Se mantiene la raíz base asociada al infinitivo y no se
 establece una terminación cuando la forma irregular no
 se obtiene mediante una regla regular.
+
+La clasificación de los verbos se consulta desde SQLite.
 
 ### Justificación
 Almacenar las conjugaciones especiales evita generar
@@ -663,7 +723,8 @@ Guardar esta información en SQLite permite ampliar el
 conocimiento sin modificar directamente el código fuente.
 
 También se conservan las interpretaciones ambiguas.
-Por ejemplo, "fui" puede corresponder a ser o ir.
+
+Por ejemplo, “fui” puede corresponder a ser o ir.
 
 ### Prueba y resultado
 Se creó prueba_morfologia_irregular.nim para verificar
@@ -686,7 +747,7 @@ el reconocimiento de formas como:
 
 También se comprueba el reconocimiento de entradas sin
 tildes y la conservación de las interpretaciones de
-palabras como "fui" y "envio".
+palabras como “fui” y “envio”.
 
 La versión morfologia-2 contempla 357 reglas, de las
 cuales 252 corresponden a información morfológica.
@@ -695,10 +756,8 @@ El analizador genera 300 registros verbales correspondientes
 a 12 infinitivos y sus conjugaciones.
 
 ### Estado
-Implementado.
+Implementado y probado según la confirmación de las pruebas.
 
-Queda pendiente reconocer perífrasis verbales e integrar
-la morfología con el corrector ortográfico.
 
 ## D011 — Reconocimiento de perífrasis verbales
 
@@ -708,7 +767,7 @@ la morfología con el corrector ortográfico.
 ### Problema
 El análisis individual de verbos no permite reconocer
 construcciones formadas por varias palabras, como
-"van a llegar".
+“van a llegar”.
 
 Es necesario identificar estas construcciones conservando
 los tokens originales y sus posiciones.
@@ -741,7 +800,7 @@ que la interpretación todavía puede depender del
 contexto de la oración.
 
 ### Justificación
-Construcciones como "van a llegar" pueden expresar una
+Construcciones como “van a llegar” pueden expresar una
 acción futura que no se reconoce analizando únicamente
 las palabras de manera independiente.
 
@@ -776,10 +835,6 @@ Las pruebas del módulo finalizaron correctamente.
 ### Estado
 Implementado y probado.
 
-Queda pendiente integrar la morfología verbal con el
-corrector ortográfico, consolidar los resultados de los
-módulos y preparar la entrega al analizador sintáctico.
-
 
 ## D012 — Integración del análisis de palabras
 
@@ -807,6 +862,7 @@ Incorporar las formas verbales generadas al vocabulario
 del corrector ortográfico.
 
 Utilizar la estructura ResultadoAnalisis para conservar:
+
 - Texto original.
 - Texto normalizado.
 - Tokens con sus posiciones.
@@ -830,18 +886,255 @@ el corrector sugiera modificar formas verbales válidas.
 Se creó prueba_integracion.nim para verificar el
 funcionamiento conjunto de los módulos.
 
-Se comprobaron cantidades dentro de oraciones,
-conjugaciones válidas, sugerencias ortográficas,
-perífrasis y ambigüedades como "fui", "hablamos"
-y "envio".
+Se comprobó el análisis de entradas como:
 
-También se verificó la conservación de los tokens
-y el procesamiento de entradas vacías.
+- ¿Cuándo van a llegar treinta y dos?
+- Ellos llegaron.
+- Nosotros hablamos.
+- Yo fui.
+- envio
+- aguat
+- llegn
+- Tenemos una nave.
+- xyz
 
-Resultado: Pruebas de integracion: OK.
+En la primera oración se reconoce la cantidad 32 y
+la construcción verbal “van a llegar”.
+
+También se comprobaron las conjugaciones válidas,
+las sugerencias ortográficas, las ambigüedades,
+la conservación de los tokens y las entradas vacías.
+
+Resultado informado: Pruebas de integracion: OK.
 
 ### Estado
 Implementado y probado.
 
-Queda pendiente registrar las correcciones aceptadas
-en SQLite y preparar la entrega a Santiago.
+La aplicación y el registro de correcciones aceptadas
+se desarrollan en la decisión D013.
+
+
+## D013 — Registro de correcciones ortográficas
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El corrector ortográfico identifica posibles errores y
+genera sugerencias, pero es necesario registrar las
+correcciones que sean aceptadas.
+
+También se debe conservar el texto original, las posiciones
+de las palabras y la información del procesamiento.
+
+### Alternativas
+1. Reemplazar automáticamente las palabras incorrectas.
+2. Modificar el texto original almacenado en SQLite.
+3. Aplicar únicamente las correcciones aceptadas y
+   registrar sus cambios de manera independiente.
+
+### Decisión
+Implementar el módulo registro_correcciones.nim para
+aplicar y almacenar las correcciones aceptadas.
+
+Cada corrección registra:
+
+- Identificador de la pregunta.
+- Posición inicial.
+- Posición final exclusiva.
+- Palabra original.
+- Palabra corregida.
+- Distancia utilizada por el corrector.
+
+Utilizar las tablas preguntas, correcciones y trazas
+que ya existen en SQLite.
+
+Conservar el texto original y el texto normalizado.
+
+Almacenar el resultado de las correcciones en el
+campo texto_corregido.
+
+Validar que las correcciones seleccionadas correspondan
+a los candidatos generados por el corrector.
+
+Utilizar transacciones para evitar registros incompletos
+cuando se presente un error.
+
+### Justificación
+Una sugerencia ortográfica no representa necesariamente
+una corrección correcta.
+
+Conservar las alternativas permite evitar cambios
+incorrectos cuando exista ambigüedad.
+
+Registrar las correcciones facilita el seguimiento
+del procesamiento de cada pregunta.
+
+El uso de transacciones permite mantener la
+consistencia de los registros de SQLite.
+
+### Prueba y resultado
+Se creó prueba_correcciones.nim para verificar:
+
+- Aplicación de correcciones aceptadas.
+- Conservación del texto original.
+- Conservación del texto normalizado.
+- Registro del texto corregido.
+- Registro de posiciones Unicode.
+- Rechazo de candidatos no permitidos.
+- Prevención de registros duplicados.
+- Conservación de palabras válidas.
+- Registro de trazas.
+- Análisis morfológico del texto corregido.
+
+Caso de prueba:
+
+Texto original: año aguat envio
+Texto corregido: año agua envió
+
+Correcciones comprobadas:
+
+| Original | Reemplazo | Inicio | Fin | Distancia |
+|---|---|---:|---:|---:|
+| aguat | agua | 4 | 9 | 1 |
+| envio | envió | 10 | 15 | 0 |
+
+La distancia de envio a envió es cero porque corresponde
+a una equivalencia mediante la clave de búsqueda sin tildes.
+
+Las posiciones corresponden al texto normalizado antes
+de aplicar las correcciones.
+
+Las pruebas se realizan utilizando una copia temporal
+de la base de datos para proteger los registros existentes.
+
+Resultado informado: Pruebas de registro de correcciones: OK.
+
+### Estado
+Implementado y probado.
+
+Queda pendiente realizar las pruebas finales de regresión
+y preparar la entrega al analizador sintáctico.
+
+
+## D014 — Pruebas finales y entrega del análisis de palabras
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+Aunque los módulos fueron desarrollados y probados de manera
+individual y conjunta, es necesario realizar una comprobación
+final antes de entregar los resultados al analizador sintáctico.
+
+También se necesita establecer qué información recibe
+la siguiente fase del proyecto.
+
+### Alternativas
+1. Entregar los módulos sin ejecutar nuevamente las pruebas.
+2. Ejecutar todas las pruebas de regresión y documentar
+   la estructura de los resultados entregados.
+3. Integrar directamente las funcionalidades de los demás
+   integrantes dentro del módulo de análisis de palabras.
+
+### Decisión
+Realizar las pruebas finales de los módulos correspondientes
+a Natalia, utilizando una copia temporal de SQLite.
+
+Verificar que los cambios realizados no afecten el
+funcionamiento de los módulos anteriores.
+
+Entregar a Santiago el módulo analisis_palabras.nim,
+la estructura ResultadoAnalisis y los módulos necesarios
+para utilizar sus resultados.
+
+También se entrega registro_correcciones.nim para aplicar
+y registrar las correcciones aceptadas.
+
+La información entregada comprende:
+
+- Texto original.
+- Texto normalizado.
+- Texto corregido, cuando corresponda.
+- Tokens y sus posiciones.
+- Cantidades numéricas.
+- Evaluaciones ortográficas.
+- Sugerencias de corrección.
+- Correcciones aceptadas.
+- Interpretaciones morfológicas.
+- Posibles perífrasis verbales.
+- Ambigüedades detectadas.
+
+No implementar el análisis sintáctico, la representación
+intermedia, la generación de traducciones ni su validación,
+debido a que corresponden a otras fases del proyecto.
+
+### Justificación
+Las pruebas de regresión permiten comprobar que los nuevos
+cambios no afecten funcionalidades que ya se encontraban
+implementadas.
+
+Definir la estructura de los resultados facilita la
+integración entre los integrantes del equipo.
+
+Conservar las ambigüedades permite que el analizador
+sintáctico utilice el contexto para seleccionar una
+interpretación cuando sea necesario.
+
+### Pruebas finales
+
+| Archivo de prueba | Funcionalidad |
+|---|---|
+| prueba_bd.nim | Conexión y consultas a SQLite |
+| prueba_registro.nim | Registro de preguntas |
+| prueba_numeros.nim | Reconocimiento numérico |
+| prueba_composicion.nim | Composición de números |
+| prueba_lexico.nim | AFD léxico |
+| prueba_numeros_texto.nim | Números en oraciones |
+| prueba_levenshtein.nim | Distancia entre palabras |
+| prueba_corrector.nim | Corrección ortográfica |
+| prueba_morfologia.nim | Morfología regular |
+| prueba_morfologia_irregular.nim | Morfología irregular |
+| prueba_perifrasis.nim | Perífrasis verbales |
+| prueba_integracion.nim | Integración de módulos |
+| prueba_correcciones.nim | Registro de correcciones |
+
+También se debe verificar la integridad de SQLite
+mediante:
+
+- PRAGMA integrity_check;
+- PRAGMA foreign_key_check;
+
+Resultado esperado:
+
+- 13 pruebas ejecutadas correctamente.
+- Base de datos sin errores de integridad.
+- Base de datos sin errores de claves foráneas.
+- Conservación de las versiones del conocimiento.
+
+### Estado y resultado
+Los módulos correspondientes a Natalia se encuentran
+implementados.
+
+Pendiente confirmar el resultado de las 13 pruebas
+finales y realizar la entrega formal a Santiago.
+
+
+## Resumen de decisiones
+
+| Código | Decisión | Estado |
+|---|---|---|
+| D001 | Numeración de Kethari | Decisión documentada |
+| D002 | Tildes y versiones del conocimiento | Completado |
+| D003 | Vocabulario numérico del español | Completado |
+| D004 | Composición de números en español | Completado |
+| D005 | Diseño del AFD léxico y posiciones | Completado |
+| D006 | Integración de números en oraciones | Completado |
+| D007 | Distancia de Levenshtein | Completado |
+| D008 | Corrección ortográfica y ambigüedades | Completado |
+| D009 | Morfología verbal regular | Completado |
+| D010 | Morfología verbal irregular | Completado |
+| D011 | Reconocimiento de perífrasis verbales | Completado |
+| D012 | Integración del análisis de palabras | Completado |
+| D013 | Registro de correcciones ortográficas | Completado |
+| D014 | Pruebas finales y entrega | Pendiente de confirmación |
