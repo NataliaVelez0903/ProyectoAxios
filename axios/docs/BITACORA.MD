@@ -553,3 +553,68 @@ Resultado: Pruebas del corrector: OK.
 Queda pendiente incorporar las formas verbales válidas al
 proceso de evaluación y registrar las correcciones aceptadas
 en SQLite.
+
+## D009 — Morfología verbal regular
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+El vocabulario inicial contiene los verbos en infinitivo,
+pero las oraciones pueden incluir diferentes conjugaciones.
+
+Es necesario reconocer sus características morfológicas
+sin perder las posibles interpretaciones.
+
+### Alternativas
+1. Almacenar individualmente todas las conjugaciones.
+2. Generar las conjugaciones mediante reglas de terminación.
+3. Identificar los verbos únicamente por su infinitivo.
+
+### Decisión
+Almacenar las terminaciones verbales en SQLite mediante
+una nueva versión denominada morfologia-1.
+
+Incorporar 72 reglas correspondientes a los grupos ar,
+er e ir, cuatro tiempos verbales y seis combinaciones
+de persona y número.
+
+Implementar el módulo morfologia.nim para generar
+conjugaciones e identificar sus características.
+
+Conservar todas las interpretaciones cuando una forma
+verbal sea ambigua.
+
+### Justificación
+Las reglas de terminación permiten generar conjugaciones
+sin almacenar individualmente cada forma verbal.
+
+Mantener las reglas en SQLite facilita la ampliación
+del conocimiento.
+
+Una palabra como "hablamos" puede representar presente
+o pretérito, por lo que no se debe seleccionar una
+interpretación sin considerar el contexto.
+
+También se contempla el ajuste ortográfico de llegar
+a llegué.
+
+### Prueba y resultado
+La versión morfologia-1 contiene 177 reglas, de las
+cuales 72 corresponden a la morfología verbal regular.
+
+La base no presentó errores de integridad ni de
+claves foráneas.
+
+Se creó prueba_morfologia.nim para verificar la generación
+de conjugaciones, sus características morfológicas,
+las entradas sin tildes y las posibles ambigüedades.
+
+Se generan 125 registros morfológicos correspondientes
+a cinco infinitivos y sus conjugaciones.
+
+### Estado
+Implementado.
+
+Queda pendiente incorporar los verbos irregulares,
+las perífrasis verbales y la integración con el corrector.

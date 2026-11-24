@@ -109,6 +109,7 @@ ninguna fila.
 | inicial-1 | 104 | 16 | 32 |
 | normalizacion-1 | 104 | 16 | 42 |
 | numeros-1 | 104 | 16 | 105 |
+| morfologia-1 | 104 | 16 | 177 |
 
 - inicial-1: contiene el vocabulario y las reglas iniciales
   de Kethari y Ozh.

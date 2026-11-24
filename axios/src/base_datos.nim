@@ -175,3 +175,27 @@ proc cargarVocabularioEspanol*(
 
   for fila in filas:
     result.add(fila[0])
+
+proc cargarReglasMorfologicas*(
+  db: DbConn,
+  versionId: string
+): seq[tuple[clave, valor: string]] =
+
+  let filas = db.getAllRows(
+    sql"""
+      SELECT clave, valor
+      FROM reglas
+      WHERE version_id = ?
+        AND idioma = 'es'
+        AND estado = 'documentada'
+        AND clave LIKE 'morfologia.%'
+      ORDER BY clave
+    """,
+    versionId
+  )
+
+  for fila in filas:
+    result.add((
+      clave: fila[0],
+      valor: fila[1]
+    ))
