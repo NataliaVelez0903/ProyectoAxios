@@ -4,9 +4,10 @@ Proyecto de Procesadores de Lenguaje desarrollado en Nim.
 
 ## Estado actual
 
-El programa se conecta a SQLite, registra preguntas y realiza
-normalización básica de mayúsculas y espacios, conservando el
-texto original y guardando una traza.
+El programa se conecta a SQLite, registra preguntas y normaliza
+mayúsculas, espacios y signos mediante reglas versionadas.
+Conserva las tildes en el texto analizado y genera una clave de
+búsqueda sin acentos, manteniendo la ñ.
 
 ## Ejecucion
 

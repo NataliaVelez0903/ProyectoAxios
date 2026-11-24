@@ -95,7 +95,7 @@ proc guardarNormalizacion*(
             FROM trazas AS t
             WHERE t.pregunta_id = p.id
           ),
-          'normalizacion_basica',
+          'normalizacion',
           p.texto_original,
           p.texto_normalizado,
           'ok'
