@@ -1,8 +1,17 @@
-﻿# Ejecutables generados por Nim
+﻿# Ejecutables
 *.exe
 
-# Archivos temporales de compilacion
+# Archivos de compilacion
+/build/
 nimcache/
+.nimcache/
+
 # Bases de datos locales
 *.db
-*.db-*
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Archivos temporales
+*.tmp
+*.log
