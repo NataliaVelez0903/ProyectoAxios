@@ -13,3 +13,4 @@
 .read finalizar_bd.sql
 .read normalizacion_v1.sql
 .read morfologia_v1.sql
+.read morfologia_v2.sql

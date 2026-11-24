@@ -137,3 +137,93 @@ proc analizarVerbo*(
       interpretacion.coincidenciaExacta = exacta
 
       result.add(interpretacion)
+
+proc generarFormasExplicitas*(
+  reglas: openArray[tuple[clave, valor: string]]
+): seq[InterpretacionVerbal] =
+
+  for reglaLexema in reglas:
+
+    let partesLexema = reglaLexema.clave.split('.')
+
+    if partesLexema.len != 4:
+      continue
+
+    if partesLexema[0] != "morfologia" or
+       partesLexema[1] != "lexema" or
+       partesLexema[2] != "explicita":
+
+      continue
+
+    let infinitivo = partesLexema[3]
+    let raiz = reglaLexema.valor
+
+    # Agregar el infinitivo.
+    result.add(InterpretacionVerbal(
+      forma: infinitivo,
+      infinitivo: infinitivo,
+      raiz: raiz,
+      terminacion: "",
+      persona: 0,
+      numero: "no_aplica",
+      tiempo: "infinitivo"
+    ))
+
+    # Consultar las conjugaciones.
+    for regla in reglas:
+
+      let partes = regla.clave.split('.')
+
+      if partes.len != 6:
+        continue
+
+      if partes[0] != "morfologia" or
+         partes[1] != "irregular" or
+         partes[2] != infinitivo:
+
+        continue
+
+      result.add(InterpretacionVerbal(
+        forma: regla.valor,
+        infinitivo: infinitivo,
+        raiz: raiz,
+        terminacion: "",
+        persona: parseInt(partes[4]),
+        numero: partes[5],
+        tiempo: partes[3]
+      ))
+
+
+proc generarFormasVerbales*(
+  reglas: openArray[tuple[clave, valor: string]]
+): seq[InterpretacionVerbal] =
+
+  var regulares: seq[string] = @[]
+
+  # Consultar la clasificacion desde SQLite.
+  for regla in reglas:
+
+    let partes = regla.clave.split('.')
+
+    if partes.len != 4:
+      continue
+
+    if partes[0] == "morfologia" and
+       partes[1] == "lexema" and
+       partes[2] == "regular":
+
+      regulares.add(partes[3])
+
+  # Generar las formas regulares.
+  result = generarFormasRegulares(
+    regulares,
+    reglas
+  )
+
+  # Agregar las formas explicitas.
+  let explicitas = generarFormasExplicitas(
+    reglas
+  )
+
+  for forma in explicitas:
+    result.add(forma)

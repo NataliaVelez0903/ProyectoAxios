@@ -27,12 +27,21 @@ El reconocimiento numérico se encuentra integrado con el
 analizador léxico, permitiendo identificar cantidades dentro
 de oraciones completas sin modificar los tokens originales.
 
-También se implementó manualmente la distancia de Levenshtein
+Se implementó manualmente la distancia de Levenshtein
 mediante programación dinámica.
 
-Actualmente se está desarrollando el corrector ortográfico
-conectado al vocabulario de SQLite, conservando las palabras
-válidas y las posibles alternativas cuando existe ambigüedad.
+El corrector ortográfico consulta el vocabulario de SQLite,
+conserva las palabras reconocidas como válidas y mantiene
+las alternativas cuando existen ambigüedades.
+
+También se implementó la morfología verbal regular e
+irregular, utilizando reglas almacenadas en SQLite para
+identificar el infinitivo, la raíz base, la persona,
+el número y el tiempo verbal.
+
+Actualmente queda pendiente reconocer las perífrasis
+verbales, integrar las formas verbales con el corrector
+y conectar todos los módulos de análisis.
 
 ## Requisitos
 
@@ -52,16 +61,16 @@ nimble install db_connector
 Desde la carpeta axios, ejecutar:
 
 ```sh
-nim c -r src/axios.nim BD/BaseAxios_verificada.db numeros-1
+nim c -r src/axios.nim BD/BaseAxios_verificada.db morfologia-2
 ```
 
 El programa solicita una pregunta, conserva su texto original,
 realiza la normalización y registra el resultado en SQLite.
 
 Los módulos de análisis léxico, reconocimiento numérico,
-Levenshtein y corrección ortográfica se desarrollan y prueban
-de manera independiente antes de integrarse completamente
-en el programa principal.
+Levenshtein, corrección ortográfica y morfología verbal
+se desarrollan y prueban de manera independiente antes
+de integrarse completamente en el programa principal.
 
 ## Base de datos SQLite
 
@@ -99,8 +108,8 @@ PRAGMA integrity_check;
 PRAGMA foreign_key_check;
 ```
 
-La primera consulta debe devolver ok; la segunda,
-ninguna fila.
+La primera consulta debe devolver ok y la segunda no debe
+devolver ninguna fila.
 
 ### Versiones del conocimiento
 
@@ -110,6 +119,7 @@ ninguna fila.
 | normalizacion-1 | 104 | 16 | 42 |
 | numeros-1 | 104 | 16 | 105 |
 | morfologia-1 | 104 | 16 | 177 |
+| morfologia-2 | 104 | 16 | 357 |
 
 - inicial-1: contiene el vocabulario y las reglas iniciales
   de Kethari y Ozh.
@@ -117,6 +127,10 @@ ninguna fila.
   del español.
 - numeros-1: incorpora el vocabulario numérico del español
   y los límites de las cantidades admitidas.
+- morfologia-1: incorpora 72 reglas de conjugación verbal
+  regular del español.
+- morfologia-2: incorpora 12 reglas de clasificación verbal
+  y 168 conjugaciones almacenadas explícitamente.
 
 La base contiene 15 tablas e incluye almacenamiento para
 fuentes, versiones, preguntas, correcciones, traducciones,
@@ -181,8 +195,8 @@ del conocimiento, conservando las versiones anteriores.
 | Tenemos 10000 libros | No convertido |
 
 Los tokens originales no se reemplazan directamente por sus
-valores numéricos. Las interpretaciones se almacenan por
-separado para conservar la información de la oración.
+valores numéricos. Las interpretaciones se conservan por
+separado para mantener la información de la oración.
 
 ### Analizador léxico
 
@@ -211,13 +225,9 @@ el texto normalizado.
 
 Ejemplo:
 
-Entrada normalizada:
-
 ```text
 ¿ cuándo llegan 15 ?
 ```
-
-Resultado:
 
 | Tipo | Lexema | Inicio | Fin |
 |---|---|---:|---:|
@@ -259,8 +269,6 @@ palabra deba ser corregida.
 
 ### Corrector ortográfico
 
-Estado: en desarrollo, pendiente de confirmar sus pruebas.
-
 El corrector utiliza el vocabulario español almacenado
 en SQLite y la distancia de Levenshtein.
 
@@ -299,8 +307,118 @@ para su posterior análisis.
 La ausencia de una palabra en el vocabulario no implica
 necesariamente que esté mal escrita.
 
-Queda pendiente incorporar las formas verbales válidas
-al proceso de evaluación.
+Durante las pruebas con numeros-1 se cargaron 99 palabras
+y se verificaron las coincidencias, sugerencias y empates.
+
+Queda pendiente incorporar las formas verbales generadas
+al vocabulario utilizado por el corrector.
+
+### Morfología verbal
+
+El analizador morfológico permite identificar las siguientes
+características:
+
+- Forma verbal.
+- Infinitivo.
+- Raíz base.
+- Terminación, cuando se obtiene mediante una regla regular.
+- Persona.
+- Número.
+- Tiempo verbal.
+- Coincidencia exacta o mediante equivalencia sin tildes.
+
+Se reconocen cuatro tiempos del modo indicativo:
+
+- Presente.
+- Pretérito perfecto simple.
+- Pretérito imperfecto.
+- Futuro simple.
+
+También se reconocen los infinitivos.
+
+### Morfología verbal regular
+
+Las terminaciones verbales se almacenan en SQLite mediante
+72 reglas correspondientes a los grupos ar, er e ir.
+
+Actualmente se generan las conjugaciones de los siguientes
+verbos regulares del vocabulario:
+
+| Infinitivo | Raíz base |
+|---|---|
+| escuchar | escuch |
+| esperar | esper |
+| hablar | habl |
+| llegar | lleg |
+| visitar | visit |
+
+También se contempla el ajuste ortográfico de llegar
+a llegué.
+
+### Morfología verbal irregular
+
+Las formas que requieren un tratamiento especial se
+almacenan explícitamente en SQLite.
+
+| Infinitivo | Presente | Pretérito | Futuro |
+|---|---|---|---|
+| enviar | envío | envié | enviaré |
+| estar | estoy | estuve | estaré |
+| querer | quiero | quise | querré |
+| ser | soy | fui | seré |
+| venir | vengo | vine | vendré |
+| ver | veo | vi | veré |
+| ir | voy | fui | iré |
+
+El verbo enviar se almacena explícitamente por sus
+particularidades de acentuación.
+
+El verbo ir se incorpora como conocimiento morfológico
+del español para reconocer construcciones verbales.
+
+Las formas explícitas conservan la raíz base registrada
+para el infinitivo, sin inventar una separación entre
+raíz superficial y terminación cuando no corresponde.
+
+La clasificación de los verbos y sus conjugaciones
+se consulta desde SQLite.
+
+Con morfologia-2 se generan 300 registros morfológicos,
+correspondientes a 12 infinitivos y sus conjugaciones.
+
+### Ejemplos de análisis morfológico
+
+| Entrada | Infinitivo | Persona | Número | Tiempo |
+|---|---|---|---|---|
+| llegas | llegar | 2 | Singular | Presente |
+| llegaron | llegar | 3 | Plural | Pretérito |
+| llegaban | llegar | 3 | Plural | Imperfecto |
+| llegarán | llegar | 3 | Plural | Futuro |
+| quiero | querer | 1 | Singular | Presente |
+| estuvieron | estar | 3 | Plural | Pretérito |
+| vendrán | venir | 3 | Plural | Futuro |
+| somos | ser | 1 | Plural | Presente |
+| van | ir | 3 | Plural | Presente |
+
+### Ambigüedades morfológicas
+
+Una forma verbal puede tener varias interpretaciones.
+
+| Entrada | Posibles interpretaciones |
+|---|---|
+| hablamos | Presente o pretérito de hablar |
+| fui | Pretérito de ser o ir |
+| envio | Presente o pretérito de enviar |
+| llego | Presente de llegar o pretérito sin tilde |
+
+El analizador conserva las interpretaciones posibles
+sin seleccionar automáticamente una de ellas.
+
+La resolución definitiva depende del contexto y de
+las siguientes fases del procesamiento.
+
+El alcance morfológico corresponde al vocabulario
+actual del proyecto y a los tiempos verbales definidos.
 
 ## Módulos desarrollados
 
@@ -314,6 +432,7 @@ al proceso de evaluación.
 | numeros_en_texto.nim | Reconocimiento de cantidades en oraciones |
 | levenshtein.nim | Cálculo de la distancia entre palabras |
 | corrector.nim | Evaluación y sugerencias ortográficas |
+| morfologia.nim | Análisis morfológico regular e irregular |
 
 ## Pruebas
 
@@ -367,11 +486,21 @@ nim c -r src/prueba_levenshtein.nim
 nim c -r src/prueba_corrector.nim BD/BaseAxios_verificada.db
 ```
 
-Resultado pendiente de confirmar.
+### Morfología verbal regular
+
+```sh
+nim c -r src/prueba_morfologia.nim BD/BaseAxios_verificada.db
+```
+
+### Morfología verbal irregular
+
+```sh
+nim c -r src/prueba_morfologia_irregular.nim BD/BaseAxios_verificada.db
+```
 
 ## Estado de las funcionalidades
 
-### Normalización y análisis de palabras
+### Normalización y análisis de palabras — Natalia
 
 - [x] Conectar Nim con SQLite.
 - [x] Registrar preguntas y trazas de normalización.
@@ -383,32 +512,37 @@ Resultado pendiente de confirmar.
 - [x] Generar tokens con sus posiciones.
 - [x] Reconocer números dentro de oraciones completas.
 - [x] Implementar la distancia de Levenshtein.
-- [ ] Verificar el corrector ortográfico.
-- [ ] Completar el manejo de correcciones y ambigüedades.
-- [ ] Incorporar las formas verbales válidas al corrector.
-- [ ] Implementar la morfología verbal regular.
-- [ ] Implementar la morfología verbal irregular.
-- [ ] Identificar raíz, persona, número y tiempo verbal.
+- [x] Implementar el corrector ortográfico.
+- [x] Gestionar empates y sugerencias de corrección.
+- [x] Implementar la morfología verbal regular.
+- [x] Implementar la morfología verbal irregular.
+- [x] Identificar raíz base, persona, número y tiempo verbal.
+- [x] Incorporar reglas morfológicas regulares en SQLite.
+- [x] Incorporar conjugaciones explícitas en SQLite.
+- [x] Conservar interpretaciones morfológicas ambiguas.
 - [ ] Reconocer construcciones verbales como "van a llegar".
-- [ ] Incorporar las reglas morfológicas en SQLite.
+- [ ] Incorporar las formas verbales válidas al corrector.
 - [ ] Registrar las correcciones aceptadas.
 - [ ] Integrar las fases de normalización y análisis.
-- [ ] Entregar los resultados al analizador sintáctico.
+- [ ] Completar las pruebas de integración de estos módulos.
+- [ ] Entregar tokens, correcciones e interpretaciones
+      morfológicas a Santiago.
 
-### Funcionalidades generales del proyecto
+## Alcance de la entrega de Natalia
 
-- [ ] Implementar el análisis sintáctico.
-- [ ] Definir la gramática BNF.
-- [ ] Construir la representación intermedia.
-- [ ] Implementar la conversión a los sistemas de numeración
-      de Kethari y Ozh.
-- [ ] Generar traducciones en Kethari y Ozh.
-- [ ] Validar las traducciones generadas.
-- [ ] Resolver las ambigüedades pendientes del manual.
-- [ ] Implementar los comandos de consola.
-- [ ] Implementar la actualización del conocimiento.
-- [ ] Completar las pruebas de integración.
-- [ ] Completar la documentación final.
+La fase de normalización y análisis de palabras debe
+entregar al analizador sintáctico:
+
+- Texto normalizado.
+- Tokens con sus posiciones.
+- Cantidades numéricas reconocidas.
+- Sugerencias y correcciones realizadas.
+- Posibles interpretaciones morfológicas.
+- Ambigüedades detectadas.
+
+El análisis sintáctico, la representación intermedia
+y la generación y validación de traducciones corresponden
+a otras fases del proyecto desarrolladas por el equipo.
 
 ## Documentación
 
@@ -432,6 +566,8 @@ Las decisiones registradas actualmente son:
 | D006 | Integración de números en oraciones |
 | D007 | Distancia de Levenshtein |
 | D008 | Corrección ortográfica y manejo de ambigüedades |
+| D009 | Morfología verbal regular |
+| D010 | Morfología verbal irregular |
 
 ## Tecnologías utilizadas
 

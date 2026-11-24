@@ -618,3 +618,84 @@ Implementado.
 
 Queda pendiente incorporar los verbos irregulares,
 las perífrasis verbales y la integración con el corrector.
+
+
+## D010 — Morfología verbal irregular
+
+**Fecha:** 2026-11-24
+**Responsables:** Natalia Velez Orjuela
+
+### Problema
+No todos los verbos del español pueden conjugarse mediante
+las terminaciones de los verbos regulares.
+
+Aplicar las mismas reglas a todos los verbos produciría
+formas incorrectas como "quero" o "veno".
+
+### Alternativas
+1. Aplicar reglas regulares a todos los verbos.
+2. Escribir excepciones directamente en el código Nim.
+3. Almacenar las conjugaciones especiales en SQLite.
+
+### Decisión
+Crear la versión morfologia-2 para incorporar la clasificación
+de los verbos y sus conjugaciones explícitas.
+
+Se incluyen 12 reglas de clasificación verbal y 168 reglas
+correspondientes a las conjugaciones de enviar, estar,
+querer, ser, venir, ver e ir.
+
+El verbo enviar se almacena explícitamente por sus
+particularidades de acentuación.
+
+El verbo ir se incorpora para reconocer construcciones
+verbales como "van a llegar".
+
+Se mantiene la raíz base asociada al infinitivo y no se
+establece una terminación cuando la forma irregular no
+se obtiene mediante una regla regular.
+
+### Justificación
+Almacenar las conjugaciones especiales evita generar
+formas verbales inexistentes.
+
+Guardar esta información en SQLite permite ampliar el
+conocimiento sin modificar directamente el código fuente.
+
+También se conservan las interpretaciones ambiguas.
+Por ejemplo, "fui" puede corresponder a ser o ir.
+
+### Prueba y resultado
+Se creó prueba_morfologia_irregular.nim para verificar
+el reconocimiento de formas como:
+
+- quiero
+- quisieron
+- querrán
+- estoy
+- estuvieron
+- vengo
+- vendrán
+- soy
+- somos
+- veo
+- voy
+- van
+- envío
+- envió
+
+También se comprueba el reconocimiento de entradas sin
+tildes y la conservación de las interpretaciones de
+palabras como "fui" y "envio".
+
+La versión morfologia-2 contempla 357 reglas, de las
+cuales 252 corresponden a información morfológica.
+
+El analizador genera 300 registros verbales correspondientes
+a 12 infinitivos y sus conjugaciones.
+
+### Estado
+Implementado.
+
+Queda pendiente reconocer perífrasis verbales e integrar
+la morfología con el corrector ortográfico.
