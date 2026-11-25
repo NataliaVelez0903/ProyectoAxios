@@ -23,7 +23,7 @@ La señal “ti-vo” representa seis: 1 × 6 + 0 = 6.
 Comprobar que el conversor genera 6 → ti-vo y 15 → ra-sel, y comprobar la conversión inversa.
 
 ### Estado y resultado
-Decisión documentada. La implementación del conversor de Kethari pertenece a la fase de generación de traducciones y no se valida en las pruebas de Natalia.
+Decisión documentada. El conversor quedó implementado en `src/datos_destino.nim`: 6 → `ti-vo` y 15 → `ra-sel`, con conversión inversa en `valorNumero`. `tests/prueba_sintaxis.nim` comprueba ambos sentidos y `tests/prueba_generadores.nim` comprueba `ra-sel` y `ti-vo` en oraciones completas.
 
 ## D002 — Tildes y versiones del conocimiento
 
@@ -489,11 +489,86 @@ La regresión utilizó el procedimiento de copia temporal de SQLite y contempló
 ### Estado
 Reorganización y regresión completadas. Documentación actualizada. Pendiente verificar el commit y su publicación en develop, así como la entrega formal a Santiago.
 
+## D016 — `anir` y `anul` en Kethari
+
+**Fecha:** 2026-11-25  
+**Responsables:** Santiago
+
+### Problema
+El léxico registra dos formas pendientes para `nosotros` en Kethari: `anir` y `anul`. El diccionario no indica cuándo usar cada una.
+
+### Alternativas
+1. Usar siempre `anul` y marcar `anir` como sinónimo no resuelto.
+2. Decidir por contexto temporal usando las señales y la morfología verbal de la RI.
+3. Retener toda oración con `nosotros` hasta que el manual defina la regla.
+
+### Decisión
+Usar `anir` con pretérito o prospectivo de pasado y `anul` con presente o futuro. La elección se registra en la traza de la RI.
+
+### Justificación
+La señal del día 6 usa `anir` con un verbo en pretérito (`vinok`). La señal del día 7 usa `anul` con un verbo en presente (`thal`). La morfología de Natalia ya entrega el tiempo verbal, por lo que no hace falta inventar una regla nueva en la base.
+
+### Prueba y resultado
+`Nosotros fuimos al hogar.` produce `anir hosk vinok`; `Nosotros queremos paz.` produce `anul parn thal`. Ambos casos quedan cubiertos en `tests/prueba_generadores.nim` y dejan la marca `D016` en la traza.
+
+### Estado
+Implementado y probado.
+
+## D017 — Evidencialidad de Ozh
+
+**Fecha:** 2026-11-25  
+**Responsables:** Santiago
+
+### Problema
+Ozh exige un evidencial (`zi`, `tho` o `mar`), pero el texto de entrada en español no siempre dice cómo se conoció el hecho.
+
+### Alternativas
+1. Pedir siempre un valor explícito al usuario y rechazar la entrada si falta.
+2. Usar `mar` cuando no hay señal observada y dejar constancia en la traza.
+3. Omitir el evidencial y dejar que Juan lo complete.
+
+### Decisión
+La RI acepta `zi`, `tho` o `mar` cuando la señal los observa. Si no hay valor, el generador usa `mar` y añade una nota `D017` a la traza del candidato.
+
+### Justificación
+`mar` es el valor documentado como reportado en `reglas` y es el más seguro cuando solo se dispone del texto. La nota permite a Juan auditar el origen del valor sin alterar la salida.
+
+### Prueba y resultado
+Los casos 13 y 14 de `tests/prueba_generadores.nim` pasan `tho` y `zi` respectivamente. El caso 9 deja el campo vacío, produce `lom mar ʔen naʔ` y conserva la nota de traza.
+
+### Estado
+Implementado y probado.
+
+## D018 — Parser descendente, contexto y contrato con Juan
+
+**Fecha:** 2026-11-25  
+**Responsables:** Santiago
+
+### Problema
+Convertir `ResultadoAnalisis` en una representación intermedia estable, sin duplicar léxico ni reglas, y producir candidatos que Juan pueda validar.
+
+### Alternativas
+1. Copiar el léxico a constantes Nim y traducir palabra por palabra.
+2. Consumir solo los resultados de Natalia y las reglas de SQLite, con una gramática BNF documentada.
+3. Generar directamente la cadena destino sin representación intermedia.
+
+### Decisión
+Consumir `ResultadoAnalisis`, `reglas` y `entradas_lexicas`. La BNF define la estructura; `src/sintactico.nim` construye la RI y `src/generador_kethari.nim` y `src/generador_ozh.nim` producen `Candidato`. El contrato expone `tipo`, `sujeto`, `verbo`, `objeto`, `cantidad`, `posesion`, `interrogativo`, `evidencial`, `motivosRetencion` y `traza`.
+
+### Justificación
+Mantiene una sola fuente de conocimiento, facilita la validación de Juan y permite retener casos ambiguos sin inventar formas. Los artículos, determinantes y adverbios se tratan como terminales gramaticales, no como léxico traducible. La valencia verbal decide si el sintagma posterior es objeto o sujeto; el plural se infiere de la forma documentada; `ir`/`ser` se desambiguan por contexto.
+
+### Prueba y resultado
+`tests/prueba_sintaxis.nim` verifica 7 casos de RI, incluyendo conversión numérica inversa, negación, perífrasis, posesión y retención por error. `tests/prueba_generadores.nim` verifica los 15 pares esperados. La regresión de Natalia sigue en 13 de 13.
+
+### Estado
+Implementado y probado. Pendiente la integración final de Juan en la consola.
+
 ## Resumen de decisiones
 
 | Código | Decisión | Estado |
 |---|---|---|
-| D001 | Numeración de Kethari | Decisión documentada |
+| D001 | Numeración de Kethari | Completado |
 | D002 | Tildes y versiones del conocimiento | Completado |
 | D003 | Vocabulario numérico del español | Completado |
 | D004 | Composición de números en español | Completado |
@@ -508,3 +583,6 @@ Reorganización y regresión completadas. Documentación actualizada. Pendiente 
 | D013 | Registro de correcciones ortográficas | Completado |
 | D014 | Pruebas finales y entrega | Regresión completada; entrega formal pendiente |
 | D015 | Organización de archivos y regresión con las nuevas rutas | Regresión completada; commit pendiente |
+| D016 | `anir` y `anul` en Kethari | Implementado y probado |
+| D017 | Evidencialidad de Ozh | Implementado y probado |
+| D018 | Parser descendente, contexto y contrato con Juan | Implementado y probado; integración pendiente |
