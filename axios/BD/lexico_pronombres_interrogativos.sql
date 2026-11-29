@@ -2,10 +2,10 @@ PRAGMA foreign_keys = ON;
 
 BEGIN TRANSACTION;
 
--- Permite registrar distinciones que el manual no resuelve.
+-- Permite registrar distinciones y correcciones léxicas por versión.
 ALTER TABLE entradas_lexicas
 ADD COLUMN estado TEXT NOT NULL DEFAULT 'documentado'
-CHECK (estado IN ('documentado', 'distincion_pendiente'));
+CHECK (estado IN ('documentado', 'distincion_pendiente', 'corregido'));
 
 ALTER TABLE entradas_lexicas
 ADD COLUMN notas TEXT NOT NULL DEFAULT '';

@@ -15,7 +15,7 @@ CREATE TABLE entradas_categorias (
     PRIMARY KEY (entrada_id, categoria_id),
 
     FOREIGN KEY (entrada_id)
-        REFERENCES entradas_lexicas(id),
+        REFERENCES entradas_lexicas(id) ON DELETE CASCADE,
 
     FOREIGN KEY (categoria_id)
         REFERENCES categorias_gramaticales(id)

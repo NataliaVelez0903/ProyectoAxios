@@ -1,10 +1,11 @@
 PRAGMA foreign_keys = ON;
 BEGIN TRANSACTION;
 
-INSERT INTO versiones_conocimiento (nombre, descripcion)
+INSERT INTO versiones_conocimiento (nombre, descripcion, version_padre_id)
 VALUES (
     'morfologia-2',
-    'Clasificacion verbal y formas irregulares del espanol.'
+    'Clasificacion verbal y formas irregulares del espanol.',
+    (SELECT id FROM versiones_conocimiento WHERE nombre = 'morfologia-1')
 );
 
 CREATE TEMP TABLE contexto_morfologia (

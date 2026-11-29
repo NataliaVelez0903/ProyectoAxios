@@ -156,6 +156,23 @@ CREATE TABLE trazas (
     UNIQUE (pregunta_id, paso)
 );
 
+-- Historial explícito de correcciones del léxico entre versiones.
+-- Permite separar conceptos al corregir una sola lengua (ej. teka en Kethari)
+-- sin alterar las otras lenguas (ej. mak en Ozh) ni perder versiones previas.
+CREATE TABLE IF NOT EXISTS correcciones_lexicas (
+    id INTEGER PRIMARY KEY,
+    version_id INTEGER NOT NULL REFERENCES versiones_conocimiento(id),
+    version_anterior_id INTEGER REFERENCES versiones_conocimiento(id),
+    fuente_id INTEGER REFERENCES fuentes(id),
+    idioma TEXT NOT NULL CHECK (idioma IN ('es', 'kethari', 'ozh')),
+    forma TEXT NOT NULL CHECK (length(trim(forma)) > 0),
+    concepto_anterior_id INTEGER REFERENCES conceptos(id),
+    significado_anterior TEXT NOT NULL,
+    concepto_nuevo_id INTEGER NOT NULL REFERENCES conceptos(id),
+    significado_nuevo TEXT NOT NULL,
+    registrada_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX idx_preguntas_fecha
 ON preguntas(recibida_en);
 
@@ -164,6 +181,62 @@ ON correcciones(pregunta_id);
 
 CREATE INDEX idx_lexico_busqueda
 ON entradas_lexicas(version_id, idioma, forma);
+
+CREATE INDEX idx_versiones_fecha
+ON versiones_conocimiento(creada_en, id);
+
+CREATE INDEX idx_lexico_forma_version
+ON entradas_lexicas(forma, version_id);
+
+CREATE INDEX idx_lexico_concepto_version
+ON entradas_lexicas(concepto_id, version_id, idioma);
+
+CREATE INDEX idx_fuentes_tipo_dia
+ON fuentes(tipo, dia);
+
+CREATE INDEX idx_correcciones_lexicas_forma
+ON correcciones_lexicas(idioma, forma, registrada_en);
+
+-- Vigencia temporal de cada versión del conocimiento.
+CREATE VIEW IF NOT EXISTS vista_versiones_vigencia AS
+SELECT
+    v.id AS version_id,
+    v.nombre,
+    v.descripcion,
+    v.version_padre_id,
+    v.creada_en AS vigente_desde,
+    (
+        SELECT v_sig.creada_en
+        FROM versiones_conocimiento AS v_sig
+        WHERE v_sig.id = (
+            SELECT MIN(v2.id)
+            FROM versiones_conocimiento AS v2
+            WHERE v2.id > v.id
+        )
+    ) AS vigente_hasta
+FROM versiones_conocimiento AS v;
+
+-- Vista histórica del léxico por versión y vigencia temporal.
+CREATE VIEW IF NOT EXISTS vista_lexico_historico AS
+SELECT
+    vv.version_id,
+    vv.nombre AS version_nombre,
+    vv.vigente_desde,
+    vv.vigente_hasta,
+    c.id AS concepto_id,
+    c.clave AS concepto,
+    c.descripcion AS concepto_descripcion,
+    e.id AS entrada_id,
+    e.idioma,
+    e.forma,
+    e.estado,
+    e.notas,
+    f.tipo AS fuente_tipo,
+    f.referencia AS fuente_referencia
+FROM entradas_lexicas AS e
+JOIN vista_versiones_vigencia AS vv ON vv.version_id = e.version_id
+JOIN conceptos AS c ON c.id = e.concepto_id
+JOIN fuentes AS f ON f.id = e.fuente_id;
 
 -- Cada pregunta recibe automáticamente sus dos destinos.
 CREATE TRIGGER preguntas_crear_destinos

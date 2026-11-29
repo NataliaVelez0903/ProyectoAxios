@@ -31,12 +31,29 @@ type
     tgFuturoPerifrastico
     tgProspectivoPasado
 
+  EvidenciaSemantica* = enum
+    evNoEspecificada
+    evObservacionDirecta   # Ozh: zi
+    evReportado            # Ozh: mar
+    evInferido             # Ozh: tho
+
+  CantidadRI* = object
+    valor*: int
+    texto*: string
+    ambigua*: bool
+
+  PosesionRI* = object
+    poseedorConcepto*: string   # ej. "yo", "tu_usted", "nosotros"
+    poseedorForma*: string
+
   Entidad* = object
     forma*: string
     concepto*: string
     persona*: PersonaGr
     numero*: NumeroGr
     categoria*: string
+    cantidad*: Option[CantidadRI]
+    posesion*: Option[PosesionRI]
     alternativas*: seq[string]
 
   VerboRI* = object
@@ -49,15 +66,6 @@ type
     negado*: bool
     alternativas*: seq[string]
 
-  CantidadRI* = object
-    valor*: int
-    texto*: string
-    ambigua*: bool
-
-  PosesionRI* = object
-    poseedor*: string
-    poseido*: string
-
   PasoRI* = object
     fase*: string
     entrada*: string
@@ -69,10 +77,8 @@ type
     sujeto*: Entidad
     verbo*: VerboRI
     objeto*: Entidad
-    cantidad*: Option[CantidadRI]
-    posesion*: Option[PosesionRI]
     interrogativo*: string
-    evidencial*: string
+    evidencia*: EvidenciaSemantica
     motivosRetencion*: seq[string]
     traza*: seq[PasoRI]
 
@@ -96,6 +102,8 @@ proc entidadVacia*(): Entidad =
     persona: pgNinguna,
     numero: ngNoAplica,
     categoria: "",
+    cantidad: none(CantidadRI),
+    posesion: none(PosesionRI),
     alternativas: @[]
   )
 
@@ -117,10 +125,8 @@ proc riVacia*(): RepresentacionIntermedia =
     sujeto: entidadVacia(),
     verbo: verboVacio(),
     objeto: entidadVacia(),
-    cantidad: none(CantidadRI),
-    posesion: none(PosesionRI),
     interrogativo: "",
-    evidencial: "",
+    evidencia: evNoEspecificada,
     motivosRetencion: @[],
     traza: @[]
   )

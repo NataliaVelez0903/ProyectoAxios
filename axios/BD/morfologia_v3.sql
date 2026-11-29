@@ -5,11 +5,13 @@ BEGIN TRANSACTION;
 -- Crear una nueva version del conocimiento.
 INSERT INTO versiones_conocimiento (
     nombre,
-    descripcion
+    descripcion,
+    version_padre_id
 )
 VALUES (
     'morfologia-3',
-    'Reglas para reconocer perifrases verbales del espanol.'
+    'Reglas para reconocer perifrases verbales del espanol.',
+    (SELECT id FROM versiones_conocimiento WHERE nombre = 'morfologia-2')
 );
 
 -- Identificar la version anterior y la nueva.

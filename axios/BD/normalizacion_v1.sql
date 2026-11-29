@@ -1,10 +1,11 @@
 PRAGMA foreign_keys = ON;
 BEGIN TRANSACTION;
 
-INSERT INTO versiones_conocimiento (nombre, descripcion)
+INSERT INTO versiones_conocimiento (nombre, descripcion, version_padre_id)
 VALUES (
     'normalizacion-1',
-    'Conserva tildes en el analisis; agrega signos y claves de busqueda.'
+    'Conserva tildes en el analisis; agrega signos y claves de busqueda.',
+    (SELECT id FROM versiones_conocimiento WHERE nombre = 'inicial-1')
 );
 
 -- Identificadores utilizados únicamente durante esta migración.

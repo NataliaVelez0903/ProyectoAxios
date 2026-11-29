@@ -1,10 +1,11 @@
 PRAGMA foreign_keys = ON;
 BEGIN TRANSACTION;
 
-INSERT INTO versiones_conocimiento (nombre, descripcion)
+INSERT INTO versiones_conocimiento (nombre, descripcion, version_padre_id)
 VALUES (
     'numeros-1',
-    'Vocabulario numerico del espanol y rango de cero a 9999.'
+    'Vocabulario numerico del espanol y rango de cero a 9999.',
+    (SELECT id FROM versiones_conocimiento WHERE nombre = 'normalizacion-1')
 );
 
 CREATE TEMP TABLE contexto_normalizacion (
