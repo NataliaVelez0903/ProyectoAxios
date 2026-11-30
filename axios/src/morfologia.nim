@@ -1,4 +1,4 @@
-import std/strutils
+import std/[strutils, unicode]
 import normalizador
 
 type
@@ -13,22 +13,85 @@ type
     coincidenciaExacta*: bool
 
 
-proc seleccionarVerbosRegulares*(
-  vocabulario: openArray[string]
+proc listarExplicitas(
+  reglas: openArray[tuple[clave, valor: string]]
 ): seq[string] =
+  for regla in reglas:
+    let partes = regla.clave.split('.')
+    if partes.len == 4 and
+       partes[0] == "morfologia" and
+       partes[1] == "lexema" and
+       partes[2] == "explicita":
+      if partes[3] notin result:
+        result.add(partes[3])
 
-  let verbosRegulares = [
-    "escuchar",
-    "esperar",
-    "hablar",
-    "llegar",
-    "visitar"
-  ]
 
-  for palabra in vocabulario:
-    if palabra in verbosRegulares:
-      if palabra notin result:
-        result.add(palabra)
+proc seleccionarVerbosRegulares*(
+  verbosDiccionario: openArray[string],
+  reglas: openArray[tuple[clave, valor: string]]
+): seq[string] =
+  ## Selecciona verbos regulares a partir de SQLite (sin listas quemadas):
+  ## incluye los marcados como regulares en reglas y cualquier verbo del
+  ## diccionario que no tenga conjugacion explicita/irregular.
+  let explicitas = listarExplicitas(reglas)
+
+  for regla in reglas:
+    let partes = regla.clave.split('.')
+    if partes.len == 4 and
+       partes[0] == "morfologia" and
+       partes[1] == "lexema" and
+       partes[2] == "regular":
+      if partes[3] notin result:
+        result.add(partes[3])
+
+  for verbo in verbosDiccionario:
+    let limpio = normalizarBasico(verbo)
+    if limpio.len <= 2:
+      continue
+    if limpio in explicitas:
+      continue
+    if limpio notin result:
+      result.add(limpio)
+
+
+proc aplicarAjusteOrtografico(
+  verbo: string,
+  raiz: string,
+  tiempo: string,
+  persona: int,
+  numero: string,
+  terminacion: string,
+  reglas: openArray[tuple[clave, valor: string]]
+): string =
+  ## Aplica ajustes ortograficos definidos en SQLite (morfologia.ajuste.* y
+  ## morfologia.ajuste_reemplazo.*), sin quemar reglas en codigo.
+  for regla in reglas:
+    let partes = regla.clave.split('.')
+    if partes.len != 6 or partes[0] != "morfologia":
+      continue
+
+    let sufijoInf = partes[2]
+    let reglaTiempo = partes[3]
+    let reglaPersona = parseInt(partes[4])
+    let reglaNumero = partes[5]
+
+    if not verbo.endsWith(sufijoInf):
+      continue
+    if reglaTiempo != tiempo or reglaPersona != persona or reglaNumero != numero:
+      continue
+
+    if partes[1] == "ajuste":
+      return raiz & regla.valor & terminacion
+
+    if partes[1] == "ajuste_reemplazo":
+      let runes = raiz.toRunes()
+      if runes.len > 0:
+        var nuevaRaiz = ""
+        for i in 0 ..< (runes.len - 1):
+          nuevaRaiz.add($runes[i])
+        return nuevaRaiz & regla.valor & terminacion
+
+  result = raiz & terminacion
 
 
 proc generarFormasRegulares*(
@@ -36,17 +99,28 @@ proc generarFormasRegulares*(
   reglas: openArray[tuple[clave, valor: string]]
 ): seq[InterpretacionVerbal] =
 
-  for verbo in verbos:
+  # Recoger los grupos de conjugacion regulares definidos en SQLite.
+  var gruposConocidos: seq[string] = @[]
+  for regla in reglas:
+    let partes = regla.clave.split('.')
+    if partes.len == 6 and partes[0] == "morfologia" and partes[1] == "regular":
+      if partes[2] notin gruposConocidos:
+        gruposConocidos.add(partes[2])
 
+  for verbo in verbos:
     if verbo.len <= 2:
       continue
 
-    let grupo = verbo[^2 .. ^1]
+    var grupo = ""
+    for candidato in gruposConocidos:
+      if verbo.endsWith(candidato) and verbo.len > candidato.len:
+        grupo = candidato
+        break
 
-    if grupo notin ["ar", "er", "ir"]:
+    if grupo.len == 0:
       continue
 
-    let raiz = verbo[0 ..< verbo.len - 2]
+    let raiz = verbo[0 ..< verbo.len - grupo.len]
 
     # Agregamos el infinitivo.
     result.add(InterpretacionVerbal(
@@ -59,21 +133,16 @@ proc generarFormasRegulares*(
       tiempo: "infinitivo"
     ))
 
-    # Generamos las conjugaciones.
+    # Generamos las conjugaciones desde las reglas de SQLite.
     for regla in reglas:
-
       let partes = regla.clave.split('.')
 
       if partes.len != 6:
         continue
 
-      if partes[0] != "morfologia":
-        continue
-
-      if partes[1] != "regular":
-        continue
-
-      if partes[2] != grupo:
+      if partes[0] != "morfologia" or
+         partes[1] != "regular" or
+         partes[2] != grupo:
         continue
 
       let tiempo = partes[3]
@@ -81,16 +150,15 @@ proc generarFormasRegulares*(
       let numero = partes[5]
       let terminacion = regla.valor
 
-      var forma = raiz & terminacion
-
-      # Ajuste ortografico de verbos terminados en gar.
-      # Por ejemplo: llegar -> llegue con tilde.
-      if verbo.endsWith("gar") and
-         tiempo == "preterito" and
-         persona == 1 and
-         numero == "singular":
-
-        forma = raiz & "u" & terminacion
+      let forma = aplicarAjusteOrtografico(
+        verbo,
+        raiz,
+        tiempo,
+        persona,
+        numero,
+        terminacion,
+        reglas
+      )
 
       result.add(InterpretacionVerbal(
         forma: forma,
@@ -117,7 +185,6 @@ proc analizarVerbo*(
   )
 
   for forma in formasVerbales:
-
     let claveForma = crearClaveBusqueda(
       forma.forma,
       reglasNormalizacion
@@ -131,19 +198,16 @@ proc analizarVerbo*(
       entrada == claveEntrada and
       claveEntrada == claveForma
     ):
-
       var interpretacion = forma
-
       interpretacion.coincidenciaExacta = exacta
-
       result.add(interpretacion)
+
 
 proc generarFormasExplicitas*(
   reglas: openArray[tuple[clave, valor: string]]
 ): seq[InterpretacionVerbal] =
 
   for reglaLexema in reglas:
-
     let partesLexema = reglaLexema.clave.split('.')
 
     if partesLexema.len != 4:
@@ -152,7 +216,6 @@ proc generarFormasExplicitas*(
     if partesLexema[0] != "morfologia" or
        partesLexema[1] != "lexema" or
        partesLexema[2] != "explicita":
-
       continue
 
     let infinitivo = partesLexema[3]
@@ -169,9 +232,8 @@ proc generarFormasExplicitas*(
       tiempo: "infinitivo"
     ))
 
-    # Consultar las conjugaciones.
+    # Consultar las conjugaciones explicitas.
     for regla in reglas:
-
       let partes = regla.clave.split('.')
 
       if partes.len != 6:
@@ -180,7 +242,6 @@ proc generarFormasExplicitas*(
       if partes[0] != "morfologia" or
          partes[1] != "irregular" or
          partes[2] != infinitivo:
-
         continue
 
       result.add(InterpretacionVerbal(
@@ -195,35 +256,16 @@ proc generarFormasExplicitas*(
 
 
 proc generarFormasVerbales*(
-  reglas: openArray[tuple[clave, valor: string]]
+  reglas: openArray[tuple[clave, valor: string]],
+  verbosDiccionario: openArray[string] = @[]
 ): seq[InterpretacionVerbal] =
+  let regulares = seleccionarVerbosRegulares(verbosDiccionario, reglas)
 
-  var regulares: seq[string] = @[]
-
-  # Consultar la clasificacion desde SQLite.
-  for regla in reglas:
-
-    let partes = regla.clave.split('.')
-
-    if partes.len != 4:
-      continue
-
-    if partes[0] == "morfologia" and
-       partes[1] == "lexema" and
-       partes[2] == "regular":
-
-      regulares.add(partes[3])
-
-  # Generar las formas regulares.
   result = generarFormasRegulares(
     regulares,
     reglas
   )
 
-  # Agregar las formas explicitas.
-  let explicitas = generarFormasExplicitas(
-    reglas
-  )
-
+  let explicitas = generarFormasExplicitas(reglas)
   for forma in explicitas:
     result.add(forma)

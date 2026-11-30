@@ -126,13 +126,11 @@ proc analizarNumeros*(
       inc j
 
     var palabras: seq[string] = @[]
-    var ambiguo = false
 
     for k in i ..< j:
       palabras.add(tokens[k].lexema)
 
-      if fichas[k].get().grupo == "unidad_ambigua":
-        ambiguo = true
+    let esUnidadAislada = (j == i + 1) and (fichas[i].get().grupo == "unidad_ambigua")
 
     let texto = palabras.join(" ")
 
@@ -145,12 +143,8 @@ proc analizarNumeros*(
     var estado = enNoConvertido
 
     if valor.isSome:
-      if ambiguo:
-        estado = enAmbiguo
-      else:
-        estado = enValido
-
-    elif j == i + 1 and ambiguo:
+      estado = enValido
+    elif esUnidadAislada:
       valor = fichas[i].get().valor
       estado = enAmbiguo
 

@@ -16,72 +16,116 @@ proc primeraForma(formas: openArray[FormaLexica], concepto: string): string =
 
 proc sufijoTiempo(candidato: var Candidato, reglas: openArray[ReglaDestino], tiempo: TiempoGr): string =
   case tiempo
-  of tgPreterito, tgProspectivoPasado:
+  of tgPreterito, tgImperfecto, tgProspectivoPasado:
     usarRegla(candidato, reglas, "tiempo.pasado.sufijo")
   of tgFuturo, tgFuturoPerifrastico:
     usarRegla(candidato, reglas, "tiempo.futuro.sufijo")
   else:
     usarRegla(candidato, reglas, "tiempo.presente.sufijo")
 
-proc aplicarNumero(candidato: var Candidato, gen: GeneradorDestino, texto: string, cantidad: Option[CantidadRI]): string =
-  if cantidad.isNone or texto.len == 0:
-    return texto
-
-  var resultado = texto
-  if usarRegla(candidato, gen.reglas, "numero.posicion") == "antes_sustantivo":
-    resultado = formatearNumero(gen.sistema, cantidad.get().valor) & " " & resultado
-
-  let sufijo = usarRegla(candidato, gen.reglas, "plural.sufijo")
-  if usarRegla(candidato, gen.reglas, "plural.con_numero") == "1" and cantidad.get().valor > 1 and sufijo.len > 0:
-    resultado = resultado & sufijo
-
-  result = resultado
-
-proc formaPoseedor(candidato: var Candidato, gen: GeneradorDestino, concepto: string, tiempo: TiempoGr): string =
-  if concepto == "nosotros":
-    let preferida = if tiempo in [tgPreterito, tgProspectivoPasado]: "anir" else: "anul"
-    let exacta = formaExacta(gen.formas, "nosotros", preferida)
-    candidato.traza.add("D016: " & preferida & " segun tiempo verbal")
-    if exacta.len > 0:
-      return exacta
+proc formaPronombreConClusividad(
+  candidato: var Candidato,
+  gen: GeneradorDestino,
+  concepto: string,
+  clusividad: Clusividad
+): string =
+  let opciones = formasDeConcepto(gen.formas, concepto)
+  if opciones.len > 1:
+    let claveClus =
+      if clusividad == clExclusivo:
+        "pronombre." & concepto & ".exclusivo"
+      else:
+        "pronombre." & concepto & ".inclusivo"
+    let preferida = usarRegla(candidato, gen.reglas, claveClus)
+    if preferida.len > 0:
+      let exacta = formaExacta(gen.formas, concepto, preferida)
+      if exacta.len > 0:
+        candidato.traza.add("D016: " & claveClus & " -> " & exacta)
+        return exacta
 
   result = primeraForma(gen.formas, concepto)
 
-proc formaSujeto(candidato: var Candidato, gen: GeneradorDestino, ri: RepresentacionIntermedia): string =
-  if ri.sujeto.concepto.len == 0:
+proc aplicarNumeroYPlural(
+  candidato: var Candidato,
+  gen: GeneradorDestino,
+  baseForma: string,
+  entidad: Entidad
+): string =
+  if baseForma.len == 0:
     return ""
 
-  result = formaPoseedor(candidato, gen, ri.sujeto.concepto, ri.verbo.tiempo)
+  var sustantivo = baseForma
 
-proc formaEntidad(candidato: var Candidato, gen: GeneradorDestino, ri: RepresentacionIntermedia, entidad: Entidad, aplicarCantidad, esPoseido: bool): string =
+  # En Kethari el plural -esh se aplica siempre en sustantivos plurales (con o sin numero).
+  let sufijoPlural = usarRegla(candidato, gen.reglas, "plural.sufijo")
+  let pluralConNum = usarRegla(candidato, gen.reglas, "plural.con_numero")
+  let esSustantivo = entidad.categoria != "pronombre" and entidad.categoria != "interrogativo"
+
+  let debePluralizar =
+    esSustantivo and sufijoPlural.len > 0 and (
+      entidad.numero == ngPlural or
+      (entidad.cantidad.isSome and entidad.cantidad.get().valor > 1 and pluralConNum == "1")
+    )
+
+  if debePluralizar:
+    sustantivo = sustantivo & sufijoPlural
+
+  # Posesion sobre la entidad (segun regla poseedor.posicion en SQLite).
+  if entidad.posesion.isSome:
+    let posInfo = entidad.posesion.get()
+    let poseedor = formaPronombreConClusividad(
+      candidato, gen, posInfo.poseedorConcepto, entidad.clusividad
+    )
+    if poseedor.len == 0:
+      candidato.motivo = candidato.motivo & " Sin forma destino para poseedor: " & posInfo.poseedorConcepto
+      return ""
+    let posicionPos = usarRegla(candidato, gen.reglas, "poseedor.posicion")
+    if posicionPos == "despues_poseido":
+      sustantivo = sustantivo & " " & poseedor
+    else:
+      sustantivo = poseedor & " " & sustantivo
+
+  # Cantidad sobre la entidad (segun regla numero.posicion y sistema numerico en SQLite).
+  if entidad.cantidad.isSome:
+    let numeroTxt = formatearNumero(gen.sistema, entidad.cantidad.get().valor)
+    let posicionNum = usarRegla(candidato, gen.reglas, "numero.posicion")
+    if posicionNum == "despues_sustantivo":
+      sustantivo = sustantivo & " " & numeroTxt
+    else:
+      sustantivo = numeroTxt & " " & sustantivo
+
+  result = sustantivo
+
+proc realizarEntidad(
+  candidato: var Candidato,
+  gen: GeneradorDestino,
+  entidad: Entidad
+): string =
   if entidad.concepto.len == 0:
     return ""
 
-  var resultado = primeraForma(gen.formas, entidad.concepto)
-  if resultado.len == 0:
+  # Si el sujeto es el mismo interrogativo (ej. "quien"), ya se emite en la posicion interrogativa.
+  if entidad.categoria == "interrogativo":
+    return ""
+
+  let baseForma =
+    if entidad.categoria == "pronombre":
+      formaPronombreConClusividad(candidato, gen, entidad.concepto, entidad.clusividad)
+    else:
+      primeraForma(gen.formas, entidad.concepto)
+
+  if baseForma.len == 0:
     candidato.motivo = candidato.motivo & " Sin forma destino para: " & entidad.concepto
     return ""
 
-  if esPoseido and ri.posesion.isSome:
-    let posicion = usarRegla(candidato, gen.reglas, "poseedor.posicion")
-    let poseedor = formaPoseedor(candidato, gen, ri.posesion.get().poseedor, ri.verbo.tiempo)
-    if posicion == "antes_poseido" and poseedor.len > 0:
-      resultado = poseedor & " " & resultado
-
-  if aplicarCantidad:
-    resultado = aplicarNumero(candidato, gen, resultado, ri.cantidad)
-  elif entidad.numero == ngPlural:
-    let sufijo = usarRegla(candidato, gen.reglas, "plural.sufijo")
-    if sufijo.len > 0:
-      resultado = resultado & sufijo
-
-  result = resultado
+  result = aplicarNumeroYPlural(candidato, gen, baseForma, entidad)
 
 proc finalizar(candidato: var Candidato, motivos: var seq[string]) =
   if candidato.motivo.len > 0:
     motivos.add(candidato.motivo.strip())
   if motivos.len > 0:
     candidato.estado = ceRetendido
+    candidato.texto = ""
     candidato.motivo = motivos.join("; ")
   else:
     candidato.estado = ceValido
@@ -97,60 +141,79 @@ proc generarKethari*(gen: GeneradorDestino, ri: RepresentacionIntermedia): Candi
     traza: @[]
   )
 
-  var motivos: seq[string] = @[]
-  let esNominal = ri.verbo.concepto.len == 0 and ri.posesion.isSome
+  # Nunca generar traduccion si la RI viene retenida (condicion de no invencion).
+  if ri.motivosRetencion.len > 0:
+    result.estado = ceRetendido
+    result.motivo = ri.motivosRetencion.join("; ")
+    return
 
-  let obligatorio = usarRegla(result, gen.reglas, "sujeto.obligatorio")
-  if obligatorio == "1" and ri.sujeto.concepto.len == 0 and not esNominal:
-    motivos.add("sujeto obligatorio ausente")
+  var motivos: seq[string] = @[]
+  let esNominal = ri.verbo.concepto.len == 0 and ri.verbo.forma.len == 0 and ri.sujeto.concepto.len > 0
 
   if esNominal:
-    let poseedor = formaPoseedor(result, gen, ri.posesion.get().poseedor, ri.verbo.tiempo)
-    let poseidoConcepto = if ri.objeto.concepto.len > 0: ri.objeto.concepto else: ri.sujeto.concepto
-    let poseido = primeraForma(gen.formas, poseidoConcepto)
-    discard usarRegla(result, gen.reglas, "poseedor.posicion")
-    if poseedor.len > 0 and poseido.len > 0:
-      result.texto = poseedor & " " & poseido
+    let nominal = realizarEntidad(result, gen, ri.sujeto)
+    if nominal.len > 0:
+      result.texto = nominal
     else:
-      motivos.add("Faltan formas para la frase posesiva")
+      motivos.add("Faltan formas destino para la frase nominal")
     finalizar(result, motivos)
     return
 
-  var piezas: seq[string] = @[]
+  let obligatorio = usarRegla(result, gen.reglas, "sujeto.obligatorio")
+  if obligatorio == "1" and ri.sujeto.concepto.len == 0:
+    motivos.add("Sujeto obligatorio ausente")
 
+  var interrogativoTxt = ""
   if ri.interrogativo.len > 0:
-    let interrogativo = primeraForma(gen.formas, ri.interrogativo)
-    if interrogativo.len > 0:
-      piezas.add(interrogativo)
-      discard usarRegla(result, gen.reglas, "interrogativo.posicion")
+    interrogativoTxt = primeraForma(gen.formas, ri.interrogativo)
+    if interrogativoTxt.len == 0:
+      motivos.add("Sin forma interrogativa destino para: " & ri.interrogativo)
 
-  var sujeto = formaSujeto(result, gen, ri)
-  let cantidadEnSujeto = ri.objeto.concepto.len == 0
-  if cantidadEnSujeto:
-    sujeto = aplicarNumero(result, gen, sujeto, ri.cantidad)
-  if sujeto.len > 0:
-    piezas.add(sujeto)
+  let sujetoTxt = realizarEntidad(result, gen, ri.sujeto)
+  let objetoTxt = realizarEntidad(result, gen, ri.objeto)
 
-  let objeto = formaEntidad(result, gen, ri, ri.objeto, not cantidadEnSujeto, ri.posesion.isSome)
-  if objeto.len > 0:
-    piezas.add(objeto)
-
-  var verbo = primeraForma(gen.formas, ri.verbo.concepto)
-  if verbo.len == 0:
+  var verboTxt = primeraForma(gen.formas, ri.verbo.concepto)
+  if verboTxt.len == 0:
     motivos.add("Sin forma verbal destino para: " & ri.verbo.concepto)
   else:
     if ri.verbo.negado:
-      verbo = usarRegla(result, gen.reglas, "negacion.prefijo") & verbo
-    verbo = verbo & sufijoTiempo(result, gen.reglas, ri.verbo.tiempo)
-    piezas.add(verbo)
+      verboTxt = usarRegla(result, gen.reglas, "negacion.prefijo") & verboTxt
+    verboTxt = verboTxt & sufijoTiempo(result, gen.reglas, ri.verbo.tiempo)
+
+  var piezas: seq[string] = @[]
+
+  let posInterrogativo = usarRegla(result, gen.reglas, "interrogativo.posicion")
+  if interrogativoTxt.len > 0 and posInterrogativo != "final":
+    piezas.add(interrogativoTxt)
+
+  # Aplicar el orden de constituyentes desde SQLite (regla "orden": sujeto,objeto,verbo).
+  let ordenRegla = usarRegla(result, gen.reglas, "orden")
+  let constituyentes =
+    if ordenRegla.len > 0: ordenRegla.split(',')
+    else: @["sujeto", "objeto", "verbo"]
+
+  for constituyente in constituyentes:
+    case constituyente.strip()
+    of "sujeto":
+      if sujetoTxt.len > 0:
+        piezas.add(sujetoTxt)
+    of "objeto":
+      if objetoTxt.len > 0:
+        piezas.add(objetoTxt)
+    of "verbo":
+      if verboTxt.len > 0:
+        piezas.add(verboTxt)
+    else:
+      discard
+
+  if interrogativoTxt.len > 0 and posInterrogativo == "final":
+    piezas.add(interrogativoTxt)
 
   if ri.tipo != toAfirmacion:
-    let final = usarRegla(result, gen.reglas, "pregunta.final")
-    if final.len > 0:
-      piezas.add(final)
+    let particulaFinal = usarRegla(result, gen.reglas, "pregunta.final")
+    if particulaFinal.len > 0:
+      piezas.add(particulaFinal)
 
+  # Sin signos espanoles ¿...? (las senales Kethari cierran unicamente con la particula ka).
   result.texto = piezas.join(" ")
-  if ri.tipo != toAfirmacion and result.texto.len > 0:
-    result.texto = "¿" & result.texto & "?"
-
   finalizar(result, motivos)

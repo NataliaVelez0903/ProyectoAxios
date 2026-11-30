@@ -16,3 +16,4 @@
 .read morfologia_v1.sql
 .read morfologia_v2.sql
 .read morfologia_v3.sql
+.read motor_v1.sql

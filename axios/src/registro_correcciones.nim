@@ -1,4 +1,4 @@
-import std/unicode
+import std/[unicode, strutils, options]
 import db_connector/db_sqlite
 import analisis_palabras
 import corrector
@@ -120,6 +120,142 @@ proc aplicarCorrecciones*(
   # Copiar el resto del texto, incluyendo espacios y signos.
   for i in cursor ..< caracteres.len:
     result.textoCorregido.add($caracteres[i])
+
+
+proc coincideSingularPlural(
+  sing, plur: string,
+  reglasSintaxis: openArray[tuple[clave, valor: string]]
+): bool =
+  for r in reglasSintaxis:
+    if r.clave.startsWith("sintaxis.plural.regla."):
+      let sufijo = r.clave["sintaxis.plural.regla.".len .. ^1]
+      if r.valor.len > 0:
+        if sing.endsWith(r.valor):
+          let esperado = sing[0 ..< sing.len - r.valor.len] & sufijo
+          if esperado == plur:
+            return true
+      else:
+        if sing & sufijo == plur:
+          return true
+  result = false
+
+
+proc esParSingularPlural(
+  a, b: string,
+  reglasSintaxis: openArray[tuple[clave, valor: string]]
+): tuple[esPar: bool, singular, plural: string] =
+  ## Comprueba usando las reglas sintaxis.plural.regla.* de SQLite si dos
+  ## candidatos empatados corresponden exactamente a (singular, plural) del mismo lema.
+  if coincideSingularPlural(a, b, reglasSintaxis):
+    return (true, a, b)
+  if coincideSingularPlural(b, a, reglasSintaxis):
+    return (true, b, a)
+  result = (false, "", "")
+
+
+proc contextoAnteriorEsPlural(
+  analisis: ResultadoAnalisis,
+  indiceToken: int,
+  reglasSintaxis: openArray[tuple[clave, valor: string]]
+): bool =
+  if indiceToken <= 0:
+    return false
+
+  # Verificar si el token anterior cierra una cantidad > 1.
+  for num in analisis.numeros:
+    if num.hastaToken == indiceToken and num.valor.isSome and num.valor.get() > 1:
+      return true
+
+  # Verificar si el token anterior es un articulo o posesivo plural en SQLite.
+  let prev = analisis.tokens[indiceToken - 1].lexema
+  for r in reglasSintaxis:
+    if r.clave == "sintaxis.articulo." & prev and r.valor == "plural":
+      return true
+    if r.clave == "sintaxis.posesivo." & prev and r.valor.endsWith("|plural"):
+      return true
+
+  result = false
+
+
+proc seleccionarCorreccionesAutomaticas*(
+  analisis: ResultadoAnalisis,
+  reglasSintaxis: openArray[tuple[clave, valor: string]] = @[]
+): seq[SeleccionCorreccion] =
+  ## Selecciona automaticamente solo correcciones univocas y seguras
+  ## (equivalencias sin tilde, sugerencia unica por Levenshtein/tolerancia,
+  ## o empate estrictamente singular/plural del mismo sustantivo resuelto por contexto).
+  ## Nunca modifica palabras validas ni desempata ambiguedades lexicas a ciegas.
+  for palabra in analisis.palabras:
+    let eval = palabra.correccion
+    if eval.estado in {ecEquivalente, ecSugerida} and
+       eval.candidatos.len == 1 and
+       eval.candidatos[0] != palabra.token.lexema:
+      result.add(SeleccionCorreccion(
+        indiceToken: palabra.indiceToken,
+        reemplazo: eval.candidatos[0]
+      ))
+    elif eval.estado == ecAmbigua and
+         eval.candidatos.len == 2 and
+         reglasSintaxis.len > 0:
+      let par = esParSingularPlural(eval.candidatos[0], eval.candidatos[1], reglasSintaxis)
+      if par.esPar:
+        let elegido =
+          if contextoAnteriorEsPlural(analisis, palabra.indiceToken, reglasSintaxis):
+            par.plural
+          else:
+            par.singular
+        if elegido != palabra.token.lexema:
+          result.add(SeleccionCorreccion(
+            indiceToken: palabra.indiceToken,
+            reemplazo: elegido
+          ))
+
+
+proc analizarYCorregir*(
+  texto: string,
+  palabras: openArray[string],
+  reglasNormalizacion: openArray[tuple[clave, valor: string]],
+  reglasNumericas: openArray[tuple[clave, valor: string]],
+  reglasMorfologicas: openArray[tuple[clave, valor: string]],
+  reglasSintaxis: openArray[tuple[clave, valor: string]] = @[],
+  verbosDiccionario: openArray[string] = @[],
+  sustantivos: openArray[string] = @[]
+): tuple[
+  inicial: ResultadoAnalisis,
+  correcciones: ResultadoCorrecciones,
+  final: ResultadoAnalisis
+] =
+  ## Ejecuta normalizacion + AFD + corrector y, si existen correcciones univocas,
+  ## aplica los reemplazos y reanaliza el texto corregido para el parser.
+  let inicial = analizarTexto(
+    texto,
+    palabras,
+    reglasNormalizacion,
+    reglasNumericas,
+    reglasMorfologicas,
+    reglasSintaxis,
+    verbosDiccionario,
+    sustantivos
+  )
+
+  let selecciones = seleccionarCorreccionesAutomaticas(inicial, reglasSintaxis)
+  let correcciones = aplicarCorrecciones(inicial, selecciones)
+
+  if correcciones.correcciones.len > 0:
+    var final = analizarTexto(
+      correcciones.textoCorregido,
+      palabras,
+      reglasNormalizacion,
+      reglasNumericas,
+      reglasMorfologicas,
+      reglasSintaxis,
+      verbosDiccionario,
+      sustantivos
+    )
+    final.original = texto
+    result = (inicial: inicial, correcciones: correcciones, final: final)
+  else:
+    result = (inicial: inicial, correcciones: correcciones, final: inicial)
 
 
 proc guardarCorrecciones*(

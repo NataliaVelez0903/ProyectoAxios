@@ -132,13 +132,39 @@ proc cargarGenerador*(db: DbConn, versionId, idioma: string): GeneradorDestino =
     sistema: cargarSistemaNumerico(db, versionId, idioma)
   )
 
+proc buscarReglasPorPrefijo*(
+  reglas: openArray[ReglaDestino],
+  prefijo: string
+): seq[ReglaDestino] =
+  for regla in reglas:
+    if regla.clave.startsWith(prefijo):
+      result.add(regla)
+
 proc valorNumero*(sistema: SistemaNumerico, texto: string): Option[int] =
-  let piezas = texto.split(sistema.separador)
+  let limpio = texto.strip()
+  if limpio.len == 0:
+    return none(int)
+
+  let piezas =
+    if sistema.separador.len > 0:
+      limpio.split(sistema.separador)
+    else:
+      @[limpio]
+
   if piezas.len == 0:
     return none(int)
 
   var total = 0
   for pieza in piezas:
-    total = total * sistema.base + valorDigito(sistema, pieza)
+    if pieza.len == 0:
+      return none(int)
+    var encontrado = false
+    for digito in sistema.digitos:
+      if digito.forma == pieza:
+        total = total * sistema.base + digito.valor
+        encontrado = true
+        break
+    if not encontrado:
+      return none(int)
 
   result = some(total)

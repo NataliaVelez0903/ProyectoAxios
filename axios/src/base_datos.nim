@@ -35,6 +35,24 @@ proc obtenerVersion*(db: DbConn, nombre: string): string =
       "No existe la version de conocimiento: " & nombre
     )
 
+proc obtenerVersionActual*(db: DbConn): tuple[id, nombre: string] =
+  let fila = db.getRow(
+    sql"""
+      SELECT id, nombre
+      FROM versiones_conocimiento
+      ORDER BY id DESC
+      LIMIT 1
+    """
+  )
+
+  if fila.len < 2 or fila[0].len == 0:
+    raise newException(
+      ValueError,
+      "No existen versiones de conocimiento en la base"
+    )
+
+  result = (id: fila[0], nombre: fila[1])
+
 proc registrarPregunta*(
   db: DbConn,
   versionId: string,
@@ -51,7 +69,6 @@ proc registrarPregunta*(
     versionId,
     texto
   )
-
 
 proc guardarNormalizacion*(
   db: DbConn,
@@ -161,7 +178,6 @@ proc cargarVocabularioEspanol*(
   db: DbConn,
   versionId: string
 ): seq[string] =
-
   let filas = db.getAllRows(
     sql"""
       SELECT DISTINCT forma
@@ -180,7 +196,6 @@ proc cargarReglasMorfologicas*(
   db: DbConn,
   versionId: string
 ): seq[tuple[clave, valor: string]] =
-
   let filas = db.getAllRows(
     sql"""
       SELECT clave, valor
@@ -198,4 +213,93 @@ proc cargarReglasMorfologicas*(
     result.add((
       clave: fila[0],
       valor: fila[1]
+    ))
+
+proc cargarReglasSintaxis*(
+  db: DbConn,
+  versionId: string
+): seq[tuple[clave, valor: string]] =
+  let filas = db.getAllRows(
+    sql"""
+      SELECT clave, valor
+      FROM reglas
+      WHERE version_id = ?
+        AND idioma = 'es'
+        AND estado = 'documentada'
+        AND clave LIKE 'sintaxis.%'
+      ORDER BY clave
+    """,
+    versionId
+  )
+
+  for fila in filas:
+    result.add((
+      clave: fila[0],
+      valor: fila[1]
+    ))
+
+proc cargarFormasPorCategoria*(
+  db: DbConn,
+  versionId: string,
+  idioma: string,
+  categoria: string
+): seq[string] =
+  let filas = db.getAllRows(
+    sql"""
+      SELECT DISTINCT e.forma
+      FROM entradas_lexicas AS e
+      JOIN entradas_categorias AS ec ON ec.entrada_id = e.id
+      JOIN categorias_gramaticales AS g ON g.id = ec.categoria_id
+      WHERE e.version_id = ?
+        AND e.idioma = ?
+        AND g.codigo = ?
+      ORDER BY e.forma
+    """,
+    versionId,
+    idioma,
+    categoria
+  )
+
+  for fila in filas:
+    result.add(fila[0])
+
+proc cargarVerbosEspanol*(
+  db: DbConn,
+  versionId: string
+): seq[string] =
+  cargarFormasPorCategoria(db, versionId, "es", "verbo")
+
+proc cargarSustantivosEspanol*(
+  db: DbConn,
+  versionId: string
+): seq[string] =
+  cargarFormasPorCategoria(db, versionId, "es", "sustantivo")
+
+proc cargarFormasConCategoria*(
+  db: DbConn,
+  versionId: string,
+  idioma: string
+): seq[tuple[concepto, forma, estado, notas, categoria: string]] =
+  let filas = db.getAllRows(
+    sql"""
+      SELECT c.clave, e.forma, e.estado, e.notas, COALESCE(g.codigo, '')
+      FROM entradas_lexicas AS e
+      JOIN conceptos AS c ON c.id = e.concepto_id
+      LEFT JOIN entradas_categorias AS ec ON ec.entrada_id = e.id
+      LEFT JOIN categorias_gramaticales AS g ON g.id = ec.categoria_id
+      WHERE e.version_id = ?
+        AND e.idioma = ?
+      ORDER BY c.clave, e.forma
+    """,
+    versionId,
+    idioma
+  )
+
+  for fila in filas:
+    result.add((
+      concepto: fila[0],
+      forma: fila[1],
+      estado: fila[2],
+      notas: fila[3],
+      categoria: fila[4]
     ))

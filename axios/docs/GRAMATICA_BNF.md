@@ -1,82 +1,101 @@
-# Gramática BNF del motor de traducción
+# Gramática BNF del analizador sintáctico del español
 
-El analizador léxico, normalizador, corrector, analizador numérico y morfología verbal son de Natalia Velez. Esta gramática consume su `ResultadoAnalisis`; no repite léxico ni reglas en el código.
+El analizador sintáctico implementado en `src/sintactico.nim` es un **analizador descendente recursivo** con una función por cada no-terminal principal, alineado 1 a 1 con las producciones de esta gramática. Consume `ResultadoAnalisis` (normalizado, tokenizado y corregido) y consulta todo el léxico, categorías gramaticales y reglas de sintaxis desde SQLite (`entradas_lexicas`, `entradas_categorias`, `reglas`).
 
 ## Convenciones
 
-- Los terminales entre comillas son formas gramaticales del español o marcas de la lengua destino.
-- Los conceptos (`<sustantivo>`, `<verbo-concepto>`, etc.) se resuelven con `entradas_lexicas` y `conceptos` de la base de conocimiento.
-- Las reglas de orden, tiempo, negación, número, posesión, interrogación y evidencialidad se leen de `reglas`.
+- Los terminales léxicos (`<sustantivo>`, `<pronombre>`, `<interrogativo>`, `<forma-verbal>`, `<infinitivo>`) se resuelven dinámicamente desde SQLite (`entradas_lexicas` y `morfologia.*`).
+- Los terminales funcionales (`<determinante>`, `<posesivo>`, `<negacion>`, `<preposicion>`, `<clitico>`, `<adverbio>`, signos y valencia verbal) se leen desde `reglas` (`sintaxis.*`), sin hardcoding en el código fuente.
+- Las reglas de realización en Kethari y Ozh (`orden`, tiempo, negación, número, plural, posesión, interrogación, clusividad y evidencialidad) se leen desde `reglas` y `sistemas_numeracion`.
 
-## Producciones
-
-```bnf
-<oracion>          ::= <afirmacion> | <pregunta> | <frase-posesiva>
-
-<afirmacion>       ::= <sujeto> <verbo> <objeto>
-                     | <sujeto> <verbo>
-                     | <verbo> <objeto>
-                     | <verbo> <sujeto>
-
-<pregunta>         ::= <interrogativo> <sujeto> <verbo> <objeto>
-                     | <interrogativo> <sujeto> <verbo>
-                     | <sujeto> <verbo> <objeto> "?"
-                     | <sujeto> <verbo> "?"
-                     | <verbo> <objeto> "?"
-                     | <verbo> "?"
-
-<frase-posesiva>   ::= <posesivo> <sustantivo>
-
-<sujeto>           ::= <pronombre> | <sintagma-nominal>
-<objeto>           ::= <sintagma-nominal>
-<sintagma-nominal> ::= <cantidad> <sustantivo>
-                     | <posesivo> <sustantivo>
-                     | <sustantivo>
-
-<pronombre>        ::= "yo" | "tú" | "usted" | "él" | "ella"
-                     | "nosotros" | "ustedes" | "ellos" | "ellas"
-<posesivo>         ::= "mi" | "mis" | "tu" | "tus" | "su" | "sus"
-                     | "nuestro" | "nuestra" | "nuestros" | "nuestras"
-<interrogativo>    ::= "qué" | "cuándo" | "dónde" | "cuántos" | "quién"
-<negacion>         ::= "no"
-<auxiliar>         ::= "van" | "vas" | "vamos" | "van a" | "ir a"
-
-<verbo>            ::= <forma-verbal>
-                     | <negacion> <forma-verbal>
-                     | <perifrasis>
-
-<perifrasis>       ::= <auxiliar> <infinitivo>
-
-<forma-verbal>     ::= forma verbal documentada por la morfología de Natalia
-<infinitivo>       ::= infinitivo documentado en el vocabulario
-<sustantivo>       ::= forma documentada en el vocabulario, con o sin "s" de plural
-<cantidad>         ::= número simple o compuesto documentado por el analizador numérico
-```
-
-## Terminales gramaticales
-
-Se reconocen como terminales de la gramática, no como léxico traducible: `¿`, `?`, `.`, `,`, artículos (`el`, `la`, `los`, `las`, `un`, `una`), determinantes negativos (`ninguno`, `ninguna`) y adverbios contextuales (`ayer`, `siempre`). El valor semántico de estos últimos se conserva en la traza de la RI.
-
-La valencia verbal (`querer`, `ver`, `enviar`, `esperar`, `escuchar`, `visitar`, `ser_estar` como transitivos; `venir` como intransitivo) decide si el sintagma que sigue al verbo es objeto o sujeto. Esta decisión se documenta en D018.
-
-## Representación intermedia
+## Producciones BNF
 
 ```bnf
-<ri>               ::= tipo, sujeto, verbo, objeto, cantidad, posesion,
-                     interrogativo, evidencial, motivosRetencion, traza
-<tipo>             ::= afirmacion | si_no | que | cuando | donde | cuantos | quien
-<evidencial>       ::= "zi" | "tho" | "mar"
+<oracion>                    ::= <pregunta>
+                               | <afirmacion>
+                               | <frase-nominal-aislada>
+
+<pregunta>                   ::= [ "¿" ] <clausula-interrogativa> [ "?" ]
+                               | [ "¿" ] <clausula-declarativa> "?"
+                               | "¿" <clausula-declarativa> [ "?" ]
+
+<clausula-interrogativa>     ::= <sintagma-interrogativo> <adverbios> <nucleo-verbal> <complementos-postverbales> <adverbios>
+                               | <sintagma-interrogativo> <sujeto-preverbal> <adverbios> <nucleo-verbal> <complementos-postverbales> <adverbios>
+
+<afirmacion>                 ::= <clausula-declarativa> [ "." ]
+
+<clausula-declarativa>       ::= <adverbios> <sujeto-preverbal> <adverbios> <nucleo-verbal> <complementos-postverbales> <adverbios>
+                               | <adverbios> <nucleo-verbal> <complementos-postverbales> <adverbios>
+
+<frase-nominal-aislada>      ::= <sintagma-nominal> [ "." ]
+
+<sintagma-interrogativo>     ::= [ <preposicion> ] <interrogativo>
+
+<sujeto-preverbal>           ::= <pronombre>
+                               | <sintagma-nominal>
+
+<nucleo-verbal>              ::= [ <negacion-adverbio> ] [ <clitico> ] <forma-verbal-compuesta>
+
+<forma-verbal-compuesta>     ::= <perifrasis>
+                               | <forma-verbal>
+
+<perifrasis>                 ::= <auxiliar-ir> <enlace-a> <infinitivo>
+
+<complementos-postverbales>  ::= <adverbios> ( <complemento> <adverbios> )*
+
+<complemento>                ::= [ <preposicion> ] <pronombre>
+                               | [ <preposicion> ] <sintagma-nominal>
+
+<sintagma-nominal>           ::= [ <determinante> ] [ <cantidad> ] <sustantivo>
+                               | <posesivo> [ <cantidad> ] <sustantivo>
+                               | <cantidad> <posesivo> <sustantivo>
+
+<adverbios>                  ::= ( [ "," ] <adverbio> )*
 ```
 
-## Realización destino
+## Correspondencia 1 a 1 con `src/sintactico.nim`
+
+| No-terminal BNF | Procedimiento en `src/sintactico.nim` |
+|---|---|
+| `<oracion>` | `parseOracion` |
+| `<pregunta>` | `parsePregunta` |
+| `<clausula-interrogativa>` | `parseClausulaInterrogativa` |
+| `<afirmacion>` | `parseAfirmacion` |
+| `<clausula-declarativa>` | `parseClausulaDeclarativa` |
+| `<frase-nominal-aislada>` | `parseFraseNominalAislada` |
+| `<sintagma-interrogativo>` | `parseSintagmaInterrogativo` |
+| `<sujeto-preverbal>` | `parseSujetoPreverbal` |
+| `<nucleo-verbal>` | `parseNucleoVerbal` |
+| `<forma-verbal-compuesta>` | `parseFormaVerbalCompuesta` |
+| `<perifrasis>` | `parsePerifrasis` |
+| `<forma-verbal>` | `parseFormaVerbal` |
+| `<complementos-postverbales>` | `parseComplementosPostverbales` |
+| `<complemento>` | `parseComplementoUno` |
+| `<sintagma-nominal>` | `parseSintagmaNominal` |
+| `<cantidad>` | `parseCantidad` |
+| `<posesivo>` | `parsePosesivo` |
+| `<pronombre>` | `parsePronombre` |
+| `<sustantivo>` | `parseSustantivo` |
+| `<adverbios>` | `parseAdverbios` |
+
+## Reglas semánticas y desambiguación
+
+- **Tildes y ortografía:** El corrector ortográfico corrige unívocamente errores tipográficos, falta de tildes (`cuando` → `cuándo`) y falta de `ñ` (`ano` → `año`), sin alterar palabras válidas. El parser desambigua contextualmente `tu`/`tú` y `el`/`él` mediante retroceso LL (`<sintagma-nominal>` frente a `<pronombre>`).
+- **Plurales y formas compuestas:** `<sustantivo>` aplica las reglas `sintaxis.plural.regla.*` de SQLite (`-ces` → `-z`, `-es`, `-s`) y reconoce expresiones compuestas como `ser vivo` / `seres vivos` o `territorio reclamado` / `territorios reclamados`.
+- **Sujeto en preguntas y valencia:** `quién` sin preposición actúa como sujeto interrogativo (`¿Quién envió el mensaje?`); con preposición `a` actúa como objeto interrogativo (`¿A quién escuchan ustedes?`). En construcciones `V S O` (`¿Es él una criatura?`, `¿Ven ustedes las naves?`, `¿Qué quieren ustedes?`), la concordancia verbal y la valencia en `sintaxis.valencia.*` distinguen sujeto y objeto.
+- **No invención:** Si aparece una palabra desconocida o el verbo `ir` usado como verbo principal (no auxiliar de perífrasis `ir + a + infinitivo`), la oración se retiene con explicación en `motivosRetencion`.
+
+## Representación intermedia independiente de la lengua
 
 ```bnf
-<kethari>          ::= [interrogativo] [sujeto] [objeto] verbo [pregunta.final]
-<ozh>              ::= [marcador.tiempo] [negacion] verbo [evidencial] sujeto [objeto] [interrogativo]
+<ri>         ::= tipo, sujeto, verbo, objeto, interrogativo, evidencia, motivosRetencion, traza
+<entidad>    ::= forma, concepto, persona, numero, categoria, clusividad, cantidad?, posesion?, alternativas
+<tipo>       ::= afirmacion | si_no | que | cuando | donde | cuantos | quien
+<evidencia>  ::= evNoEspecificada | evObservacionDirecta | evReportado | evInferido
+<clusividad> ::= clNoAplica | clInclusivo | clExclusivo
 ```
 
-- Kethari aplica `plural.sufijo` cuando hay cantidad mayor que uno o sustantivo plural, y antepone la cifra en base seis.
-- Ozh no marca plural; antepone la cifra en base diez y usa `ʔa-` como prefijo de pregunta sobre el verbo.
-- `anir` se usa para `nosotros` en pretérito; `anul` en presente o futuro (D016).
-- Si la señal no trae evidencial observado, se usa `mar` y se anota en la traza (D017).
-- Si falta un concepto, una forma destino o el sujeto obligatorio, el candidato sale como `retenido` con motivo; nunca se inventa una forma.
+## Realización destino desde SQLite
+
+- **Kethari:** lee `orden` (`sujeto,objeto,verbo`), `tiempo.*.sufijo` (`-ok` para pasado/imperfecto/prospectivo, `-ime` para futuro/perifrástico), `negacion.prefijo` (`nu-`), `plural.sufijo` (`-esh` siempre que `numero == ngPlural` o cantidad > 1, tanto en sujeto como en objeto), `poseedor.posicion` (`antes_poseido`), `numero.posicion` (`antes_sustantivo`, base 6), `interrogativo.posicion` (`inicio`), `pregunta.final` (`ka`, sin signos `¿...?`) y `pronombre.nosotros.inclusivo` / `pronombre.nosotros.exclusivo`.
+- **Ozh:** lee `orden` (`verbo,evidencial,sujeto,objeto`), `tiempo.*.marcador` (`ʔoka` para pasado/imperfecto/prospectivo, `venu` para futuro/perifrástico), `tiempo.marcador.posicion` (`inicio`), `negacion.palabra` (`ne`) y `negacion.posicion` (`antes_verbo`), `pregunta.prefijo` (`ʔa-`), `interrogativo.posicion` (`final`), `poseedor.posicion` (`despues_poseido`), `numero.posicion` (`antes_sustantivo`, base 10), `plural.sufijo` (`""`) y `evidencial.*` (partícula obligatoria tras el verbo).

@@ -1,4 +1,4 @@
-import std/unicode
+import std/[unicode, strutils]
 
 type
   TipoToken* = enum
@@ -11,6 +11,7 @@ type
     eInicio,
     ePalabra,
     eNumero,
+    eSigno,
     eInvalido
 
   Token* = object
@@ -27,16 +28,31 @@ proc esDigito(caracter: Rune): bool =
            codigo <= ord('9')
 
 
-proc esSigno(caracter: Rune): bool =
-  result = $caracter in [
-    "¿", "?", "¡", "!",
-    ".", ",", ";", ":", "-"
-  ]
+proc extraerSignos*(
+  reglasNormalizacion: openArray[tuple[clave, valor: string]]
+): seq[string] =
+  const prefijo = "normalizacion.signo."
+  for regla in reglasNormalizacion:
+    if regla.clave.startsWith(prefijo):
+      let signo = regla.clave[prefijo.len .. ^1]
+      if signo.len > 0 and signo notin result:
+        result.add(signo)
+
+
+proc esSigno(caracter: Rune, signos: openArray[string]): bool =
+  let s = $caracter
+  if signos.len > 0:
+    return s in signos
+
+  # Fallback de puntuacion estandar Unicode cuando se invoca tokenizar(texto) sin BD.
+  let cp = int(caracter)
+  result = cp in [0x00BF, 0x003F, 0x00A1, 0x0021, 0x002E, 0x002C, 0x003B, 0x003A, 0x002D]
 
 
 proc transicion(
   estado: EstadoAFD,
-  caracter: Rune
+  caracter: Rune,
+  signos: openArray[string]
 ): EstadoAFD =
 
   case estado
@@ -47,6 +63,9 @@ proc transicion(
 
     if esDigito(caracter):
       return eNumero
+
+    if esSigno(caracter, signos):
+      return eSigno
 
   of ePalabra:
     if caracter.isAlpha:
@@ -61,6 +80,10 @@ proc transicion(
 
     if caracter.isAlpha:
       return eInvalido
+
+  of eSigno:
+    # Cada signo es un token unitario.
+    return eInicio
 
   of eInvalido:
     if caracter.isAlpha or esDigito(caracter):
@@ -89,7 +112,10 @@ proc crearToken(
   )
 
 
-proc tokenizar*(texto: string): seq[Token] =
+proc tokenizarConSignos*(
+  texto: string,
+  signos: openArray[string]
+): seq[Token] =
 
   let caracteres = texto.toRunes()
   var i = 0
@@ -104,21 +130,7 @@ proc tokenizar*(texto: string): seq[Token] =
       continue
 
     let inicio = i
-
-    # Los signos generan tokens individuales.
-    if esSigno(caracter):
-      inc i
-
-      result.add(crearToken(
-        caracteres,
-        tkSigno,
-        inicio,
-        i
-      ))
-
-      continue
-
-    var estado = transicion(eInicio, caracter)
+    var estado = transicion(eInicio, caracter, signos)
 
     # Caracter desconocido.
     if estado == eInicio:
@@ -141,7 +153,8 @@ proc tokenizar*(texto: string): seq[Token] =
 
       let siguiente = transicion(
         estado,
-        caracteres[i]
+        caracteres[i],
+        signos
       )
 
       if siguiente == eInicio:
@@ -160,6 +173,9 @@ proc tokenizar*(texto: string): seq[Token] =
     of eNumero:
       tipo = tkNumero
 
+    of eSigno:
+      tipo = tkSigno
+
     else:
       tipo = tkDesconocido
 
@@ -169,3 +185,15 @@ proc tokenizar*(texto: string): seq[Token] =
       inicio,
       i
     ))
+
+
+proc tokenizar*(
+  texto: string,
+  reglasNormalizacion: openArray[tuple[clave, valor: string]]
+): seq[Token] =
+  let signos = extraerSignos(reglasNormalizacion)
+  result = tokenizarConSignos(texto, signos)
+
+
+proc tokenizar*(texto: string): seq[Token] =
+  result = tokenizarConSignos(texto, @[])

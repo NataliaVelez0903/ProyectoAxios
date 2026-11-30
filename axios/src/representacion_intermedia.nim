@@ -1,4 +1,4 @@
-import std/options
+import std/[options, strutils]
 
 type
   TipoOracion* = enum
@@ -33,9 +33,14 @@ type
 
   EvidenciaSemantica* = enum
     evNoEspecificada
-    evObservacionDirecta   # Ozh: zi
-    evReportado            # Ozh: mar
-    evInferido             # Ozh: tho
+    evObservacionDirecta
+    evReportado
+    evInferido
+
+  Clusividad* = enum
+    clNoAplica
+    clInclusivo
+    clExclusivo
 
   CantidadRI* = object
     valor*: int
@@ -43,7 +48,7 @@ type
     ambigua*: bool
 
   PosesionRI* = object
-    poseedorConcepto*: string   # ej. "yo", "tu_usted", "nosotros"
+    poseedorConcepto*: string
     poseedorForma*: string
 
   Entidad* = object
@@ -52,6 +57,7 @@ type
     persona*: PersonaGr
     numero*: NumeroGr
     categoria*: string
+    clusividad*: Clusividad
     cantidad*: Option[CantidadRI]
     posesion*: Option[PosesionRI]
     alternativas*: seq[string]
@@ -102,6 +108,7 @@ proc entidadVacia*(): Entidad =
     persona: pgNinguna,
     numero: ngNoAplica,
     categoria: "",
+    clusividad: clNoAplica,
     cantidad: none(CantidadRI),
     posesion: none(PosesionRI),
     alternativas: @[]
@@ -138,3 +145,30 @@ proc registrarPaso*(ri: var RepresentacionIntermedia, fase, entrada, salida, est
     salida: salida,
     estado: estado
   ))
+
+proc describirEntidad(e: Entidad): string =
+  if e.concepto.len == 0 and e.forma.len == 0:
+    return "ninguno"
+  var partes = @[e.concepto & "(" & e.forma & "," & $e.numero & ")"]
+  if e.cantidad.isSome:
+    partes.add("cant=" & $e.cantidad.get().valor)
+  if e.posesion.isSome:
+    partes.add("pos=" & e.posesion.get().poseedorConcepto)
+  if e.clusividad != clNoAplica:
+    partes.add("clus=" & $e.clusividad)
+  result = partes.join(";")
+
+proc serializarRI*(ri: RepresentacionIntermedia): string =
+  var partes = @[
+    "tipo=" & $ri.tipo,
+    "sujeto=" & describirEntidad(ri.sujeto),
+    "verbo=" & ri.verbo.concepto & "/" & $ri.verbo.tiempo &
+      (if ri.verbo.negado: "/neg" else: ""),
+    "objeto=" & describirEntidad(ri.objeto),
+    "evidencia=" & $ri.evidencia
+  ]
+  if ri.interrogativo.len > 0:
+    partes.add("interrogativo=" & ri.interrogativo)
+  if ri.motivosRetencion.len > 0:
+    partes.add("retencion=" & ri.motivosRetencion.join("|"))
+  result = partes.join(" | ")
