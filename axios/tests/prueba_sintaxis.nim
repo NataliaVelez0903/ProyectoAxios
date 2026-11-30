@@ -1,6 +1,6 @@
 import std/[options, os]
-import analisis_palabras
 import base_datos
+import registro_correcciones
 import datos_destino
 import representacion_intermedia
 import sintactico
@@ -16,44 +16,47 @@ proc main() =
   let db = abrirBase(ruta)
   defer: cerrarBase(db)
 
-  let versionId = obtenerVersion(db, "morfologia-3")
-  let reglasNormalizacion = cargarReglasNormalizacion(db, versionId)
-  let reglasNumericas = cargarReglasNumericas(db, versionId)
-  let reglasMorfologicas = cargarReglasMorfologicas(db, versionId)
+  let versionId = obtenerVersion(db, "motor-1")
+  let rNorm = cargarReglasNormalizacion(db, versionId)
+  let rNum = cargarReglasNumericas(db, versionId)
+  let rMorf = cargarReglasMorfologicas(db, versionId)
+  let rSint = cargarReglasSintaxis(db, versionId)
   let palabras = cargarVocabularioEspanol(db, versionId)
-  let ctx = Contexto(formasEs: cargarFormasLexicas(db, versionId, "es"))
+  let verbos = cargarVerbosEspanol(db, versionId)
+  let sustantivos = cargarSustantivosEspanol(db, versionId)
+  let ctx = cargarContexto(db, versionId)
   let sistemaK = cargarSistemaNumerico(db, versionId, "kethari")
 
+  # Conversion numerica base 6 ida y vuelta + manejo seguro de invalido
   doAssert formatearNumero(sistemaK, 6) == "ti-vo"
   doAssert formatearNumero(sistemaK, 15) == "ra-sel"
-  doAssert valorNumero(sistemaK, "ti-vo").get() == 6
-  doAssert valorNumero(sistemaK, "ra-sel").get() == 15
+  doAssert formatearNumero(sistemaK, 26) == "mok-ra"
+  doAssert valorNumero(sistemaK, "ti-vo") == some(6)
+  doAssert valorNumero(sistemaK, "ra-sel") == some(15)
+  doAssert valorNumero(sistemaK, "mok-ra") == some(26)
+  doAssert valorNumero(sistemaK, "").isNone
+  doAssert valorNumero(sistemaK, "invalido").isNone
 
   proc revisar(texto: string): ResultadoSintaxis =
-    let analisis = analizarTexto(
-      texto,
-      palabras,
-      reglasNormalizacion,
-      reglasNumericas,
-      reglasMorfologicas
+    let flujo = analizarYCorregir(
+      texto, palabras, rNorm, rNum, rMorf, rSint, verbos, sustantivos
     )
-    parseOracion(ctx, analisis)
+    parseOracion(ctx, flujo.final)
 
-  let casoUno = revisar("Nosotros enviamos seis mensajes.")
+  let casoUno = revisar("Ayer enviamos seis mensajes.")
   doAssert casoUno.estado == ceValido, casoUno.motivo
   doAssert casoUno.ri.sujeto.concepto == "nosotros"
+  doAssert casoUno.ri.sujeto.clusividad == clExclusivo
   doAssert casoUno.ri.objeto.concepto == "mensaje"
-  doAssert casoUno.ri.cantidad.isSome and casoUno.ri.cantidad.get().valor == 6
+  doAssert casoUno.ri.objeto.cantidad.isSome and casoUno.ri.objeto.cantidad.get().valor == 6
   doAssert casoUno.ri.verbo.concepto == "enviar"
-  doAssert casoUno.ri.verbo.tiempo == tgPresente
+  doAssert casoUno.ri.verbo.tiempo == tgPreterito
   doAssert tienePaso(casoUno.ri, "cantidad")
 
+  # El verbo "ir" no se inventa -> retenido
   let casoDos = revisar("Nosotros fuimos al hogar.")
-  doAssert casoDos.estado == ceValido, casoDos.motivo
-  doAssert casoDos.ri.verbo.concepto == "venir"
-  doAssert casoDos.ri.verbo.tiempo == tgPreterito
-  doAssert casoDos.ri.objeto.concepto == "hogar"
-  doAssert tienePaso(casoDos.ri, "contexto")
+  doAssert casoDos.estado == ceRetendido
+  doAssert casoDos.ri.motivosRetencion.len > 0
 
   let casoTres = revisar("¿Cuándo van a llegar?")
   doAssert casoTres.estado == ceValido, casoTres.motivo
@@ -66,8 +69,8 @@ proc main() =
   let casoCuatro = revisar("Tu planeta.")
   doAssert casoCuatro.estado == ceValido, casoCuatro.motivo
   doAssert casoCuatro.ri.verbo.forma.len == 0
-  doAssert casoCuatro.ri.posesion.isSome
-  doAssert casoCuatro.ri.posesion.get().poseedor == "tu_usted"
+  doAssert casoCuatro.ri.sujeto.posesion.isSome
+  doAssert casoCuatro.ri.sujeto.posesion.get().poseedorConcepto == "tu_usted"
   doAssert casoCuatro.ri.sujeto.concepto == "planeta"
   doAssert tienePaso(casoCuatro.ri, "oracion")
 
@@ -77,15 +80,22 @@ proc main() =
   doAssert casoCinco.ri.objeto.concepto == "nave"
   doAssert casoCinco.ri.objeto.numero == ngPlural
 
-  let casoSeis = revisar("Llegarán quince naves.")
+  let casoSeis = revisar("Quince naves envían mensajes.")
   doAssert casoSeis.estado == ceValido, casoSeis.motivo
-  doAssert casoSeis.ri.cantidad.isSome and casoSeis.ri.cantidad.get().valor == 15
+  doAssert casoSeis.ri.sujeto.cantidad.isSome and casoSeis.ri.sujeto.cantidad.get().valor == 15
   doAssert casoSeis.ri.sujeto.concepto == "nave"
-  doAssert casoSeis.ri.objeto.concepto.len == 0
+  doAssert casoSeis.ri.objeto.concepto == "mensaje"
+  doAssert casoSeis.ri.objeto.cantidad.isNone
 
-  let casoSiete = revisar("xyz")
-  doAssert casoSiete.estado == ceError
+  let casoSiete = revisar("¿Quién envió el mensaje?")
+  doAssert casoSiete.estado == ceValido, casoSiete.motivo
+  doAssert casoSiete.ri.tipo == toPreguntaQuien
+  doAssert casoSiete.ri.sujeto.concepto == "pregunta_quien"
+  doAssert casoSiete.ri.objeto.concepto == "mensaje"
 
-  echo "Pruebas de sintaxis: 7 de 7"
+  let casoOcho = revisar("xyz")
+  doAssert casoOcho.estado == ceRetendido
+
+  echo "Pruebas de sintaxis: 8 de 8 OK"
 
 main()

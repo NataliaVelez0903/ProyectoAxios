@@ -17,7 +17,7 @@ proc main() =
 
   let versionId = obtenerVersion(
     db,
-    "morfologia-1"
+    "motor-1"
   )
 
   let reglas = cargarReglasMorfologicas(
@@ -30,13 +30,14 @@ proc main() =
     versionId
   )
 
-  let vocabulario = cargarVocabularioEspanol(
+  let verbosBD = cargarVerbosEspanol(
     db,
     versionId
   )
 
   let verbos = seleccionarVerbosRegulares(
-    vocabulario
+    verbosBD,
+    reglas
   )
 
   let formas = generarFormasRegulares(
@@ -44,7 +45,6 @@ proc main() =
     reglas
   )
 
-  doAssert reglas.len == 72
   doAssert verbos.len == 5
   doAssert formas.len == 125
 

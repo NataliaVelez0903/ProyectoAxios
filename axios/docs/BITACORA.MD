@@ -489,100 +489,212 @@ La regresión utilizó el procedimiento de copia temporal de SQLite y contempló
 ### Estado
 Reorganización y regresión completadas. Documentación actualizada. Pendiente verificar el commit y su publicación en develop, así como la entrega formal a Santiago.
 
-## D016 — `anir` y `anul` en Kethari
+## D016 — `anir` y `anul` en Kethari (clusividad morfológica y reglas en BD)
 
-**Fecha:** 2026-11-25  
-**Responsables:** Santiago
+**Fecha:** 2026-11-25 (actualizada 2026-11-29)  
+**Responsables:** Santiago Bonilla, Natalia Velez Orjuela
 
 ### Problema
-El léxico registra dos formas pendientes para `nosotros` en Kethari: `anir` y `anul`. El diccionario no indica cuándo usar cada una.
+El manual 0.7 (sección 3.1 y nota 3.5) registra dos formas para `nosotros` en Kethari (`anul` y `anir`) e indica que el equipo de lingüística no cree que sean sinónimos, sin resolver explícitamente la regla de selección.
 
 ### Alternativas
-1. Usar siempre `anul` y marcar `anir` como sinónimo no resuelto.
-2. Decidir por contexto temporal usando las señales y la morfología verbal de la RI.
-3. Retener toda oración con `nosotros` hasta que el manual defina la regla.
+1. Usar siempre `anul` e ignorar `anir`.
+2. Analizar la morfología pronominal y las señales reales para distinguir **clusividad** (`nosotros inclusivo` vs `nosotros exclusivo`), parametrizando ambas formas en SQLite.
+3. Retener toda oración con `nosotros` hasta recibir una nueva versión del manual.
 
 ### Decisión
-Usar `anir` con pretérito o prospectivo de pasado y `anul` con presente o futuro. La elección se registra en la traza de la RI.
+Modelar la **clusividad semántica** (`Clusividad`: `clInclusivo` / `clExclusivo`) en la Representación Intermedia y almacenar el mapeo Kethari en SQLite (`motor_v1.sql`) mediante `pronombre.nosotros.inclusivo = anul` y `pronombre.nosotros.exclusivo = anir`, eliminando cualquier literal Kethari del código Nim:
+- Se selecciona `clExclusivo` (`anir`) cuando el objeto involucra a la 2.ª persona (`tú`/`ustedes`, pues el oyente queda necesariamente excluido de «nosotros») o en narraciones en pasado (`tgPreterito`, `tgImperfecto`, `tgProspectivoPasado`) donde el emisor relata una acción propia de su grupo.
+- Se selecciona `clInclusivo` (`anul`) en declaraciones compartidas o prospectivas en presente/futuro sin objeto en 2.ª persona.
 
 ### Justificación
-La señal del día 6 usa `anir` con un verbo en pretérito (`vinok`). La señal del día 7 usa `anul` con un verbo en presente (`thal`). La morfología de Natalia ya entrega el tiempo verbal, por lo que no hace falta inventar una regla nueva en la base.
+La evidencia morfológica y las señales reales del expediente respaldan esta distinción:
+- Morfología pronominal del manual 3.1: `an` (yo) + `ul` (tú) = **`anul`** (*nosotros inclusivo*, yo + tú/ustedes), frente a `an` (yo) + `ir` (él/ella) = **`anir`** (*nosotros exclusivo*, yo + él/ellos, excluyendo al oyente).
+- Evidencia directa en las señales registradas:
+  - **Día 1 (Kethari):** `anir ombraesh salok` (*«Nosotros enviamos mensajes.»*) — pasado, acción exclusiva del emisor.
+  - **Día 2 (Kethari):** `anul parn thal` (*«Nosotros queremos paz.»*) — presente inclusivo.
+  - **Día 4 (Kethari):** `anir ulesh nukorok` (*«Nosotros no los vimos a ustedes.»*) — prueba decisiva de exclusividad: el objeto es `ulesh` (*ustedes*), por lo que el sujeto *nosotros* no puede incluir al oyente.
+  - **Día 7 (Kethari):** `anul ti-vo lunesh tepime` (*«Nosotros esperaremos seis ciclos.»*) — futuro inclusivo.
+  - **Día 10 (Semana 2, Kethari):** `anir mok-ra sorinesh korok` (*«Nosotros vimos veintiséis estrellas.»*) — pasado exclusivo.
 
 ### Prueba y resultado
-`Nosotros fuimos al hogar.` produce `anir hosk vinok`; `Nosotros queremos paz.` produce `anul parn thal`. Ambos casos quedan cubiertos en `tests/prueba_generadores.nim` y dejan la marca `D016` en la traza.
+En `tests/casos_esperados.nim` (casos 3, 5, 8, 15 y 19) se verifica: `Nosotros queremos paz.` → `anul parn thal`, `Nosotros esperaremos seis ciclos.` → `anul ti-vo lunesh tepime`, `Nosotros no los vimos a ustedes.` → `anir ulesh nukorok`, `Ayer enviamos mensajes.` → `anir ombraesh salok` y `Nosotros vimos veintiséis estrellas.` → `anir mok-ra sorinesh korok`, dejando la traza `D016` desde SQLite.
+
+### Estado
+Implementado, depurado sin hardcoding y probado.
+
+## D017 — Evidencialidad en Ozh y nota 3.5 sobre preguntas
+
+**Fecha:** 2026-11-25 (actualizada 2026-11-29)  
+**Responsables:** Santiago Bonilla
+
+### Problema
+Ozh exige obligatoriamente una partícula evidencial inmediatamente después del verbo (`zi` = observación directa, `mar` = reportado, `tho` = inferido). Sin embargo: (a) las preguntas en español casi nunca explicitan la fuente de conocimiento, y (b) la nota 3.5 del manual advierte que en las preguntas de Ozh la partícula que sigue al verbo no parece referirse a quien pregunta.
+
+### Alternativas
+1. Rechazar toda oración que no especifique explícitamente la fuente evidencial.
+2. Omitir la partícula en preguntas (violando la regla del manual de que ninguna oración aparece sin partícula).
+3. Usar un tipo semántico neutro (`EvidenciaSemantica`) en la RI y aplicar la hipótesis de **cambio de perspectiva evidencial en preguntas**, con `mar` como valor por defecto seguro cuando el hablante no especifica fuente, registrando la decisión en la traza.
+
+### Decisión
+La RI utiliza el enum independiente de lengua `EvidenciaSemantica` (`evNoEspecificada`, `evObservacionDirecta`, `evReportado`, `evInferido`), que `src/generador_ozh.nim` traduce leyendo `evidencial.directo` / `reportado` / `inferido` desde SQLite. Cuando la entrada llega sin fuente explícita (`evNoEspecificada`), se emplea el valor reportado (`mar`, documentado en `reglas`) y se anota `D017` en la traza; la CLI permite además indicar `--evidencia directo|reportado|inferido`.
+
+### Justificación (incluyendo nota 3.5 del manual)
+En lenguas con evidencialidad gramaticalizada —fenómeno conocido en lingüística como *interrogative flip* o desplazamiento del anclaje evidencial— la partícula en preguntas no indica cómo sabe el hecho quien pregunta, sino la fuente de conocimiento que se **asume posee el destinatario** para responder. Esto coincide con las señales interrogativas de Ozh del expediente:
+- **Día 5 (Ozh):** `ʔasur mar shavi wem` (*«¿Cuándo vienen ustedes? [mar]»*) — pregunta por información comunicada/reportada por los destinatarios.
+- **Día 9 (Semana 2, Ozh):** `ʔanem tho shavi wis` (*«¿A quién escuchan ustedes? [tho]»*) — pregunta por una inferencia/identificación del oyente.
+
+Usar `mar` por defecto cuando el español no especifica fuente es diplomáticamente el valor más prudente (no afirma observación directa inexistente ni suposición especulativa), cumple siempre la restricción de partícula obligatoria validada por `validador_ozh.nim` y deja trazabilidad explícita `D017`.
+
+### Prueba y resultado
+En `tests/casos_esperados.nim` se prueban explícitamente los tres valores (`zi` en casos 5, 8, 9, 10, 21; `tho` en casos 4, 7, 18, 20; `mar` explícito en 12, 14, 16) y el valor por defecto `mar` con verificación de traza `D017` en casos sin evidencia explícita (ej. caso 1 `lom mar ʔen naʔ` y caso 11 `venu ʔasur mar shavi wem`).
 
 ### Estado
 Implementado y probado.
 
-## D017 — Evidencialidad de Ozh
+## D018 — Contrato de Representación Intermedia neutra
 
-**Fecha:** 2026-11-25  
-**Responsables:** Santiago
+**Fecha:** 2026-11-25 (actualizada 2026-11-29)  
+**Responsables:** Santiago Bonilla
 
 ### Problema
-Ozh exige un evidencial (`zi`, `tho` o `mar`), pero el texto de entrada en español no siempre dice cómo se conoció el hecho.
+Desacoplar el análisis del español de la generación de Kethari y Ozh, evitando que los atributos de cantidad o posesión de la oración entera se mezclen entre sujeto y objeto (ej. «Quince naves envían mensajes» o «Tu nave visita nuestro planeta»).
 
 ### Alternativas
-1. Pedir siempre un valor explícito al usuario y rechazar la entrada si falta.
-2. Usar `mar` cuando no hay señal observada y dejar constancia en la traza.
-3. Omitir el evidencial y dejar que Juan lo complete.
+1. Mantener `cantidad` y `posesion` como campos globales únicos en la RI y adivinar en los generadores a qué entidad pertenecen.
+2. Asociar `cantidad`, `posesion` y `clusividad` dentro de cada nodo `Entidad` (`sujeto` y `objeto`), con `EvidenciaSemantica` neutra y serialización `serializarRI`.
 
 ### Decisión
-La RI acepta `zi`, `tho` o `mar` cuando la señal los observa. Si no hay valor, el generador usa `mar` y añade una nota `D017` a la traza del candidato.
+Adoptar la estructura de árbol por entidad en `src/representacion_intermedia.nim`: cada `Entidad` almacena `forma`, `concepto`, `persona`, `numero`, `categoria`, `clusividad`, `cantidad: Option[CantidadRI]` y `posesion: Option[PosesionRI]`. Ningún literal de Kethari ni de Ozh aparece en la RI.
 
 ### Justificación
-`mar` es el valor documentado como reportado en `reglas` y es el más seguro cuando solo se dispone del texto. La nota permite a Juan auditar el origen del valor sin alterar la salida.
+Resuelve definitivamente las oraciones con modificadores independientes en sujeto y objeto (como «Quince naves envían mensajes» → `ra-sel kumesh ombraesh sal` / `dra mar ois-ulo gor vesh`, y «Tu nave visita nuestro planeta» → `ul kum anul vael dun` / `kesh mar gor sha thüm ʔenka`) y permite persistir `preguntas.representacion_intermedia` en SQLite.
 
 ### Prueba y resultado
-Los casos 13 y 14 de `tests/prueba_generadores.nim` pasan `tho` y `zi` respectivamente. El caso 9 deja el campo vacío, produce `lom mar ʔen naʔ` y conserva la nota de traza.
+Verificado en `tests/prueba_sintaxis.nim` (caso 6) y `tests/casos_esperados.nim` (casos 30 y 31).
 
 ### Estado
 Implementado y probado.
 
-## D018 — Parser descendente, contexto y contrato con Juan
+## D019 — Parser descendente recursivo fiel a BNF y traslado total de reglas a SQLite (`motor-1`)
 
-**Fecha:** 2026-11-25  
-**Responsables:** Santiago
+**Fecha:** 2026-11-29  
+**Responsables:** Equipo Axios
 
 ### Problema
-Convertir `ResultadoAnalisis` en una representación intermedia estable, sin duplicar léxico ni reglas, y producir candidatos que Juan pueda validar.
+La primera versión de `sintactico.nim` operaba como un bucle lineal sobre tokens con listas quemadas de partículas, posesivos, valencias verbales y ajuste `-gar` en código Nim, incumpliendo el requisito de analizador descendente recursivo fiel a BNF y cero hardcoding.
 
 ### Alternativas
-1. Copiar el léxico a constantes Nim y traducir palabra por palabra.
-2. Consumir solo los resultados de Natalia y las reglas de SQLite, con una gramática BNF documentada.
-3. Generar directamente la cadena destino sin representación intermedia.
+1. Mantener el escáner lineal parcheando casos particulares en código.
+2. Reescribir `src/sintactico.nim` como un analizador descendente recursivo con retroceso LL y una función por cada no-terminal de `docs/GRAMATICA_BNF.md`, trasladando toda la configuración lingüística a la versión `motor-1` en SQLite (`BD/motor_v1.sql`).
 
 ### Decisión
-Consumir `ResultadoAnalisis`, `reglas` y `entradas_lexicas`. La BNF define la estructura; `src/sintactico.nim` construye la RI y `src/generador_kethari.nim` y `src/generador_ozh.nim` producen `Candidato`. El contrato expone `tipo`, `sujeto`, `verbo`, `objeto`, `cantidad`, `posesion`, `interrogativo`, `evidencial`, `motivosRetencion` y `traza`.
+Implementar el analizador descendente recursivo 1 a 1 con la BNF (`parseOracion`, `parsePregunta`, `parseAfirmacion`, `parseFraseNominalAislada`, `parseClausulaInterrogativa`, `parseClausulaDeclarativa`, `parseSintagmaInterrogativo`, `parseSujetoPreverbal`, `parseNucleoVerbal`, `parsePerifrasis`, `parseFormaVerbal`, `parseComplementosPostverbales`, `parseSintagmaNominal`, `parseCantidad`, `parsePosesivo`, `parsePronombre`, `parseSustantivo`, `parseAdverbios`), conectar el corrector ortográfico (`analizarYCorregir`), soportar miles con punto (`9.999`), tolerancia a falta de `ñ` (`ano` → `año`), plurales `-s`/`-es`/`-ces`, entradas multipalabra (`ser vivo`, `territorio reclamado`) y almacenar todas las reglas en `BD/motor_v1.sql`.
 
 ### Justificación
-Mantiene una sola fuente de conocimiento, facilita la validación de Juan y permite retener casos ambiguos sin inventar formas. Los artículos, determinantes y adverbios se tratan como terminales gramaticales, no como léxico traducible. La valencia verbal decide si el sintagma posterior es objeto o sujeto; el plural se infiere de la forma documentada; `ir`/`ser` se desambiguan por contexto.
+Garantiza fidelidad formal con la BNF, soporta preguntas con sujeto posverbal (`¿Es él una criatura?`, `¿Qué quieren ustedes?`), `quién` como sujeto vs `a quién` como objeto, desambiguación temporal con `ayer`/`antes` y tolerancia a textos sin tildes ni signos, sin ningún léxico ni regla quemada en el código fuente.
 
 ### Prueba y resultado
-`tests/prueba_sintaxis.nim` verifica 7 casos de RI, incluyendo conversión numérica inversa, negación, perífrasis, posesión y retención por error. `tests/prueba_generadores.nim` verifica los 15 pares esperados. La regresión de Natalia sigue en 13 de 13.
+`tests/prueba_sintaxis.nim` (8/8 OK) y `tests/casos_esperados.nim` (38/38 pares bilingües OK) validan todas las producciones BNF.
 
 ### Estado
-Implementado y probado. Pendiente la integración final de Juan en la consola.
+Implementado y probado.
+
+## D020 — Política de no invención: retención del verbo `ir` y palabras desconocidas
+
+**Fecha:** 2026-11-29  
+**Responsables:** Equipo Axios
+
+### Problema
+El verbo `ir` existe en `morfologia_v2.sql` únicamente como auxiliar de la perífrasis futura `ir + a + infinitivo` («van a llegar»), pero **no tiene traducción en el manual 0.7** (que solo documenta `venir, llegar` → `vin` / `sur`). Formas como `fui`/`fuimos` son además ambiguas entre `ser` e `ir`.
+
+### Alternativas
+1. Mapear `ir` a `vin` (`venir`/`llegar`) para producir siempre una traducción.
+2. Permitir `ir` exclusivamente como auxiliar de perífrasis (`parsePerifrasis`), resolver `fui`/`fuimos` a `ser` cuando no hay preposición direccional, y **retener con explicación** cualquier uso principal de `ir` (ej. «Nosotros fuimos al hogar», «Voy al planeta») y cualquier palabra desconocida sin respaldo en BD.
+
+### Decisión
+Adoptar la alternativa 2. `conceptoDeInfinitivo` consulta exclusivamente `entradas_lexicas` en SQLite; si `ir` aparece como verbo principal o en forma ambigua seguida de preposición direccional (`a`, `al`, `hacia`), se registra el motivo en `ri.motivosRetencion` y tanto `generarKethari` como `generarOzh` retornan `ceRetendido` sin texto.
+
+### Justificación
+Cumple estrictamente la Condición #3 de Axios (*«No se inventa nada. Cada palabra transmitida debe estar respaldada por el manual o por una señal registrada.»*), evitando transmitir `vin` (*venir*) cuando el emisor dijo *ir*.
+
+### Prueba y resultado
+Verificado en `tests/prueba_sintaxis.nim` (caso 2) y `tests/prueba_integracion.nim` (`probarRetencionesYValidadores`), comprobando que `Nosotros fuimos al hogar.`, `Voy al planeta.`, `¿Quieren comida?`, `Tu planeta azul.` y `xyz` se retienen en ambas lenguas sin generar texto.
+
+### Estado
+Implementado y probado.
+
+## D021 — Validadores independientes *Round-Trip* para Kethari y Ozh
+
+**Fecha:** 2026-11-29  
+**Responsables:** Equipo Axios
+
+### Problema
+La Condición #2 de Axios exige que ninguna traducción salga sin ser releída y reconocida como válida por un analizador léxico y sintáctico independiente de Kethari y de Ozh.
+
+### Alternativas
+1. Confiar en la salida de los generadores sin relectura.
+2. Construir desde cero un AFD léxico y un analizador sintáctico descendente recursivo independientes para Kethari (`src/validador_kethari.nim`) y para Ozh (`src/validador_ozh.nim`), alimentados desde SQLite, que bloqueen cualquier frase inválida antes de aprobarla.
+
+### Decisión
+Implementar ambos validadores independientes como Fase 8 obligatoria del pipeline en `src/axios.nim`. Solo cuando un candidato supera su validador se marca `estado = 'valida'` con `validada_en` en la tabla `traducciones`; si falla, se bloquea y se guarda `estado = 'invalida'` con el diagnóstico exacto. El trigger SQLite `preguntas_completar` impide marcar una pregunta como `'completada'` si no existen ambas traducciones validadas.
+
+### Justificación
+Proporciona defensa en profundidad real: detecta y bloquea signos españoles (`¿?`), omisión de `-esh` con números > 1 en Kethari, omisión de `ka`, orden no SOV/VSO, ausencia o mala posición de `zi`/`mar`/`tho` en Ozh, omisión del prefijo `ʔa-`, plurales prohibidos en Ozh, dígitos de base incorrecta y palabras inventadas.
+
+### Prueba y resultado
+`tests/prueba_integracion.nim` comprueba que ambos validadores aprueban los 38 pares válidos y rechazan 19 frases deliberadamente inválidas (9 Kethari y 10 Ozh).
+
+### Estado
+Implementado y probado.
+
+## D022 — Carga dinámica de señales, separación de conceptos (`teka` vs `mak`) e histórico por fecha
+
+**Fecha:** 2026-11-29  
+**Responsables:** Equipo Axios
+
+### Problema
+En la semana 2 llega `senales_semana2.txt` con 6 nuevas señales y la línea `CORRECCION|kethari|teka|tierra|territorio reclamado`. En el manual 0.7, `teka` (Kethari) y `mak` (Ozh) compartían el concepto `tierra`. Actualizar `tierra` in-place corrompería Ozh (`mak` sigue significando *tierra*) y destruiría el historial de qué significaba `teka` antes de la corrección.
+
+### Alternativas
+1. Modificar directamente `entradas_lexicas` sobre la versión actual.
+2. Crear una nueva fila en `versiones_conocimiento` con marca temporal `creada_en` y `version_padre_id`, clonar el snapshot previo, crear un concepto separado `territorio_reclamado` únicamente para la lengua corregida (`kethari: teka` + `es: territorio reclamado`), registrar la auditoría en `correcciones_lexicas` y exponer consultas históricas mediante `vista_lexico_historico` y `palabra <término> en <fecha>`.
+
+### Decisión
+Adoptar la alternativa 2 en `BD/schema.sql`, `BD/finalizar_bd.sql`, `src/cargar_conocimiento.nim` y `src/base_datos.nim`, accesible mediante `axios cargar <archivo>` y `axios palabra <término> [en <fecha>]`.
+
+### Justificación
+Preserva intactas todas las versiones anteriores y sus timestamps, evita contaminar `mak` en Ozh, impide que tras la semana 2 Kethari traduzca «tierra» usando `teka` (la retiene por seguridad, acorde a la nota 3.5 sobre `teka` vs `vael`), permite traducir «Ellos no quieren territorios reclamados.» → `iresh tekaesh nuthal` sin recompilar y responde qué significaba `teka` en cualquier fecha anterior o posterior.
+
+### Prueba y resultado
+Comprobado en consola con `axios cargar datos/senales_semana2.txt`, `axios palabra teka`, `axios palabra teka en 2026-11-29`, `axios palabra mak` y automáticamente en `tests/prueba_integracion.nim` (`probarCargaDinamicaEHistorico`).
+
+### Estado
+Implementado y probado.
 
 ## Resumen de decisiones
 
 | Código | Decisión | Estado |
 |---|---|---|
-| D001 | Numeración de Kethari | Completado |
+| D001 | Numeración de Kethari (base 6) | Completado |
 | D002 | Tildes y versiones del conocimiento | Completado |
 | D003 | Vocabulario numérico del español | Completado |
 | D004 | Composición de números en español | Completado |
 | D005 | Diseño del AFD léxico y posiciones | Completado |
 | D006 | Integración de números en oraciones | Completado |
 | D007 | Distancia de Levenshtein | Completado |
-| D008 | Corrección ortográfica y ambigüedades | Completado |
+| D008 | Corrección ortográfica y manejo de ambigüedades | Completado |
 | D009 | Morfología verbal regular | Completado |
 | D010 | Morfología verbal irregular | Completado |
 | D011 | Reconocimiento de perífrasis verbales | Completado |
 | D012 | Integración del análisis de palabras | Completado |
 | D013 | Registro de correcciones ortográficas | Completado |
-| D014 | Pruebas finales y entrega | Regresión completada; entrega formal pendiente |
-| D015 | Organización de archivos y regresión con las nuevas rutas | Regresión completada; commit pendiente |
-| D016 | `anir` y `anul` en Kethari | Implementado y probado |
-| D017 | Evidencialidad de Ozh | Implementado y probado |
-| D018 | Parser descendente, contexto y contrato con Juan | Implementado y probado; integración pendiente |
+| D014 | Pruebas finales y entrega del análisis de palabras | Completado |
+| D015 | Organización de archivos y regresión con las nuevas rutas | Completado |
+| D016 | `anir` y `anul` en Kethari (clusividad morfológica en BD) | Completado |
+| D017 | Evidencialidad de Ozh y nota 3.5 sobre preguntas | Completado |
+| D018 | Contrato de Representación Intermedia neutra por entidad | Completado |
+| D019 | Parser descendente recursivo fiel a BNF y cero hardcoding (`motor-1`) | Completado |
+| D020 | Política de no invención: retención del verbo `ir` y desconocidas | Completado |
+| D021 | Validadores independientes *Round-Trip* para Kethari y Ozh | Completado |
+| D022 | Carga dinámica, separación de conceptos (`teka`/`mak`) e histórico por fecha | Completado |
