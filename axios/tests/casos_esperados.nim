@@ -8,6 +8,7 @@ import generador_kethari
 import generador_ozh
 import validador_kethari
 import validador_ozh
+import validador_semantico
 
 type
   CasoEsperado* = object
@@ -365,6 +366,23 @@ proc ejecutarCasosEsperados*(rutaBD: string, versionNombre: string = "motor-1"):
     doAssert vk.valido,
       "Caso #" & $caso.id & " Validador Kethari rechazo salida valida: " & vk.motivo
 
+    block:
+      let motivo = validarPredicadoKethari(ri, vk)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarPredicadoKethari: " & motivo
+    block:
+      let motivo = validarEntidadesKethari(ri, valK, vk)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarEntidadesKethari: " & motivo
+    block:
+      let motivo = validarCantidadesKethari(ri, valK, vk)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarCantidadesKethari: " & motivo
+    block:
+      let motivo = validarClusividadKethari(ri, valK, vk)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarClusividadKethari: " & motivo
+
     let candO = generarOzh(genO, ri)
     doAssert candO.estado == ceValido,
       "Caso #" & $caso.id & " Ozh fallo -> " & candO.motivo
@@ -374,6 +392,23 @@ proc ejecutarCasosEsperados*(rutaBD: string, versionNombre: string = "motor-1"):
     let vo = validarOzh(valO, candO.texto)
     doAssert vo.valido,
       "Caso #" & $caso.id & " Validador Ozh rechazo salida valida: " & vo.motivo
+
+    block:
+      let motivo = validarPredicadoOzh(ri, valO, vo)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarPredicadoOzh: " & motivo
+    block:
+      let motivo = validarEntidadesOzh(ri, valO, vo)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarEntidadesOzh: " & motivo
+    block:
+      let motivo = validarCantidadesOzh(ri, valO, vo)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarCantidadesOzh: " & motivo
+    block:
+      let motivo = validarEvidencialidadOzh(ri, valO, vo)
+      doAssert motivo.len == 0,
+        "Caso #" & $caso.id & " (" & caso.entrada & ") validarEvidencialidadOzh: " & motivo
 
     if caso.evidencia == evNoEspecificada and ri.verbo.concepto.len > 0:
       doAssert "D017" in candO.traza.join(" "),
@@ -386,4 +421,4 @@ proc ejecutarCasosEsperados*(rutaBD: string, versionNombre: string = "motor-1"):
 when isMainModule:
   let ruta = if paramCount() > 0: paramStr(1) else: "BD/BaseAxios_verificada.db"
   let total = ejecutarCasosEsperados(ruta)
-  echo "Pruebas de casos esperados (Kethari + Ozh + Round-Trip): ", total, " de ", casos.len, " pares OK"
+  echo "Pruebas de casos esperados (Kethari + Ozh + validacion semantica): ", total, " de ", casos.len, " pares OK"

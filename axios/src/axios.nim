@@ -1,4 +1,4 @@
-﻿import std/[os, strutils, options]
+import std/[os, strutils, options]
 import db_connector/db_sqlite
 import base_datos
 import normalizador
@@ -14,6 +14,8 @@ import generador_kethari
 import generador_ozh
 import validador_kethari
 import validador_ozh
+import validador_semantico
+import retrotraduccion
 import cargar_conocimiento
 
 when defined(windows):
@@ -25,6 +27,7 @@ proc mostrarUso() =
   echo ""
   echo "Ordenes disponibles:"
   echo "  axios traducir \"<pregunta>\" [--traza] [--evidencia directo|reportado|inferido] [--version <v>] [--bd <ruta>]"
+  echo "  axios retrotraducir <kethari|ozh> \"<texto>\" [--traza] [--version <v>] [--bd <ruta>]"
   echo "  axios cargar <archivo> [--fecha <YYYY-MM-DD>] [--bd <ruta>]"
   echo "  axios historial [desde <fecha>] [--bd <ruta>]"
   echo "  axios palabra <termino> [en <fecha>] [--bd <ruta>]"
@@ -183,37 +186,86 @@ proc ejecutarTraducir(
     if candK.estado == ceValido and candO.estado == ceValido: "ok"
     else: "retenida"
   guardarTraza(db, preguntaId, "generacion", riTexto, salidaGen, estadoGenTraza)
+  # FASE 8: Validacion lexica, sintactica y semantica.
 
-  # FASE 8: Validadores independientes Round-Trip (bloquean salidas invalidas).
   var estadoK = "retenida"
   var textoKFinal = ""
   var detalleK = candK.motivo
+
   if candK.estado == ceValido:
     let vk = validarKethari(valK, candK.texto)
+
     if vk.valido:
-      estadoK = "valida"
-      textoKFinal = candK.texto
-      detalleK = "Aprobada por validador Kethari (" & vk.estructura & ")"
+      var errorSemK = validarPredicadoKethari(ri, vk)
+
+      if errorSemK.len == 0:
+        errorSemK = validarEntidadesKethari(
+          ri,
+          valK,
+          vk
+        )
+      if errorSemK.len == 0:
+        errorSemK = validarClusividadKethari(ri, valK, vk)
+
+      if errorSemK.len == 0:
+        errorSemK = validarCantidadesKethari(ri, valK, vk)
+
+      if errorSemK.len == 0:
+        estadoK = "valida"
+        textoKFinal = candK.texto
+        detalleK = "Aprobada por validador Kethari (" &
+          vk.estructura & ") y validacion semantica del predicado, entidades y cantidades"
+      else:
+        estadoK = "invalida"
+        textoKFinal = ""
+        detalleK = "Bloqueada por validacion semantica: " &
+          errorSemK
     else:
       estadoK = "invalida"
       textoKFinal = ""
-      detalleK = "Bloqueada por validador Kethari: " & vk.motivo
+      detalleK = "Bloqueada por validador Kethari: " &
+        vk.motivo
+
   elif candK.estado == ceError:
     estadoK = "error"
 
   var estadoO = "retenida"
   var textoOFinal = ""
   var detalleO = candO.motivo
+
   if candO.estado == ceValido:
     let vo = validarOzh(valO, candO.texto)
+
     if vo.valido:
-      estadoO = "valida"
-      textoOFinal = candO.texto
-      detalleO = "Aprobada por validador Ozh (" & vo.estructura & ")"
+      var errorSemO = validarPredicadoOzh(ri, valO, vo)
+
+      if errorSemO.len == 0:
+        errorSemO = validarEntidadesOzh(
+          ri,
+          valO,
+          vo
+        )
+
+      if errorSemO.len == 0:
+        errorSemO = validarEvidencialidadOzh(ri, valO, vo)
+
+      if errorSemO.len == 0:
+        errorSemO = validarCantidadesOzh(ri, valO, vo)
+
+      if errorSemO.len == 0:
+        estadoO = "valida"
+        textoOFinal = candO.texto
+        detalleO = "Aprobada por validador Ozh (" &
+          vo.estructura & ") y validacion semantica del predicado, entidades y cantidades"
+      else:
+        estadoO = "invalida"
+        textoOFinal = ""
+        detalleO = "Bloqueada por validacion semantica: " & errorSemO
     else:
       estadoO = "invalida"
       textoOFinal = ""
       detalleO = "Bloqueada por validador Ozh: " & vo.motivo
+
   elif candO.estado == ceError:
     estadoO = "error"
 
@@ -313,6 +365,55 @@ proc ejecutarTraducir(
        (if estadoK == "valida": textoKFinal else: detalleK)
   echo "Ozh:       [", estadoO.toUpperAscii(), "] ",
        (if estadoO == "valida": textoOFinal else: detalleO)
+
+proc ejecutarRetrotraducir(
+  db: DbConn,
+  idioma: string,
+  texto: string,
+  versionNombreOpt: string,
+  modoTraza: bool
+) =
+  let versionId =
+    if versionNombreOpt.len > 0:
+      obtenerVersion(db, versionNombreOpt)
+    else:
+      obtenerVersionActual(db).id
+
+  let retro =
+    case idioma.toLowerAscii()
+    of "kethari": retroKethari(db, versionId, texto)
+    of "ozh": retroOzh(db, versionId, texto)
+    else:
+      raise newException(ValueError, "Idioma no soportado. Use kethari u ozh.")
+
+  echo "RETROTRADUCCION AXIOS"
+  echo "Idioma: ", idioma
+  echo "Entrada: ", texto
+  if not retro.valido:
+    echo "Estado: RETENIDA"
+    echo "Motivo: ", retro.motivo
+    return
+
+  echo "Estado: ANALISIS VALIDO"
+  echo "Estructura: ", retro.estructura
+  if modoTraza:
+    echo "Reconocimiento de palabras:"
+    for glosa in retro.glosas:
+      echo "  - ", glosa
+
+  echo "Interpretaciones semanticas:"
+  for lectura in retro.lecturas:
+    echo "  - ", lectura
+
+  echo "Oraciones posibles en espanol:"
+  if retro.oraciones.len == 0:
+    echo "  No se pudo reconstruir una oracion completa."
+  else:
+    for oracion in retro.oraciones:
+      echo "  - ", oracion
+
+  for advertencia in retro.advertencias:
+    echo "  Nota: ", advertencia
 
 proc ejecutarCargar(db: DbConn, archivo: string, fechaExplicita: string) =
   let res = cargarArchivoConocimiento(db, archivo, fechaExplicita)
@@ -444,6 +545,11 @@ proc main() =
     let pregunta = posicionales[1 .. ^1].join(" ")
     let ev = parsearEvidencia(evidenciaFlag)
     ejecutarTraducir(db, pregunta, versionFlag, ev, modoTraza)
+
+  of "retrotraducir":
+    if posicionales.len < 3:
+      raise newException(ValueError, "Uso: axios retrotraducir <kethari|ozh> <texto>")
+    ejecutarRetrotraducir(db, posicionales[1], posicionales[2 .. ^1].join(" "), versionFlag, modoTraza)
 
   of "cargar":
     if posicionales.len < 2:
