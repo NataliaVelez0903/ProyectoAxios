@@ -1,8 +1,10 @@
 # Bitácora de decisiones
 
+Las decisiones D001–D022 conservan el registro histórico original. D023–D028 documentan la revisión posterior y prevalecen cuando modifican una política anterior. Los resultados históricos no certifican la regresión de la versión final.
+
 ## D001 — Numeración de Kethari
 
-**Fecha:** 2026-11-22  
+**Fecha:** 2026-11-22
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -27,7 +29,7 @@ Decisión documentada. El conversor quedó implementado en `src/datos_destino.ni
 
 ## D002 — Tildes y versiones del conocimiento
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -51,7 +53,7 @@ Implementado y probado.
 
 ## D003 — Vocabulario numérico del español
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -77,7 +79,7 @@ Implementado y probado.
 
 ## D004 — Composición de números en español
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -105,7 +107,7 @@ Implementado y probado. La integración en oraciones se documenta en D006.
 
 ## D005 — Diseño del AFD léxico y posiciones
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -140,7 +142,7 @@ Implementado y probado.
 
 ## D006 — Integración de números en oraciones
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -176,7 +178,7 @@ Implementado y probado. Los separadores de miles no forman parte del reconocimie
 
 ## D007 — Distancia de Levenshtein
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -215,7 +217,7 @@ Implementado y probado.
 
 ## D008 — Corrección ortográfica y manejo de ambigüedades
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -261,7 +263,7 @@ Implementado y probado. D012 amplía el vocabulario con formas verbales y D013 r
 
 ## D009 — Morfología verbal regular
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -288,7 +290,7 @@ Implementado y probado.
 
 ## D010 — Morfología verbal irregular
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -315,7 +317,7 @@ Implementado y probado.
 
 ## D011 — Reconocimiento de perífrasis verbales
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -342,7 +344,7 @@ Implementado y probado.
 
 ## D012 — Integración del análisis de palabras
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -368,7 +370,7 @@ Implementado y probado.
 
 ## D013 — Registro de correcciones ortográficas
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -407,7 +409,7 @@ Implementado y probado.
 
 ## D014 — Pruebas finales y entrega del análisis de palabras
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -460,7 +462,7 @@ Implementación y regresión final completadas dentro del alcance definido. Docu
 
 ## D015 — Organización de archivos y regresión con las nuevas rutas
 
-**Fecha:** 2026-11-24  
+**Fecha:** 2026-11-24
 **Responsables:** Natalia Velez Orjuela
 
 ### Problema
@@ -491,7 +493,7 @@ Reorganización y regresión completadas. Documentación actualizada. Pendiente 
 
 ## D016 — `anir` y `anul` en Kethari (clusividad morfológica y reglas en BD)
 
-**Fecha:** 2026-11-25 (actualizada 2026-11-29)  
+**Fecha:** 2026-11-25 (actualizada 2026-11-29)
 **Responsables:** Santiago Bonilla, Natalia Velez Orjuela
 
 ### Problema
@@ -525,7 +527,7 @@ Implementado, depurado sin hardcoding y probado.
 
 ## D017 — Evidencialidad en Ozh y nota 3.5 sobre preguntas
 
-**Fecha:** 2026-11-25 (actualizada 2026-11-29)  
+**Fecha:** 2026-11-25 (actualizada 2026-11-29)
 **Responsables:** Santiago Bonilla
 
 ### Problema
@@ -554,7 +556,7 @@ Implementado y probado.
 
 ## D018 — Contrato de Representación Intermedia neutra
 
-**Fecha:** 2026-11-25 (actualizada 2026-11-29)  
+**Fecha:** 2026-11-25 (actualizada 2026-11-29)
 **Responsables:** Santiago Bonilla
 
 ### Problema
@@ -578,7 +580,7 @@ Implementado y probado.
 
 ## D019 — Parser descendente recursivo fiel a BNF y traslado total de reglas a SQLite (`motor-1`)
 
-**Fecha:** 2026-11-29  
+**Fecha:** 2026-11-29
 **Responsables:** Equipo Axios
 
 ### Problema
@@ -602,7 +604,7 @@ Implementado y probado.
 
 ## D020 — Política de no invención: retención del verbo `ir` y palabras desconocidas
 
-**Fecha:** 2026-11-29  
+**Fecha:** 2026-11-29
 **Responsables:** Equipo Axios
 
 ### Problema
@@ -626,7 +628,7 @@ Implementado y probado.
 
 ## D021 — Validadores independientes *Round-Trip* para Kethari y Ozh
 
-**Fecha:** 2026-11-29  
+**Fecha:** 2026-11-29
 **Responsables:** Equipo Axios
 
 ### Problema
@@ -650,7 +652,7 @@ Implementado y probado.
 
 ## D022 — Carga dinámica de señales, separación de conceptos (`teka` vs `mak`) e histórico por fecha
 
-**Fecha:** 2026-11-29  
+**Fecha:** 2026-11-29
 **Responsables:** Equipo Axios
 
 ### Problema
@@ -671,6 +673,144 @@ Comprobado en consola con `axios cargar datos/senales_semana2.txt`, `axios palab
 
 ### Estado
 Implementado y probado.
+
+## D023 — Retención de clíticos no representables
+
+**Fecha de documentación:** 2026-12-03
+**Alcance:** Revisión final del proyecto.
+
+### Problema
+Un clítico y un objeto nominal podían competir por el único campo objeto de la RI.
+
+### Decisión
+Conservar el clítico si no hay objeto; retener cuando existe un objeto nominal y no se puede expresar ambos. No extender arbitrariamente la gramática destino.
+
+### Justificación
+Evita perder un participante de la acción.
+
+### Prueba y resultado
+`¿Nos envían mensajes?` se retuvo y `¿Envían mensajes?` se tradujo en la base de pruebas `motor-1`.
+
+### Archivos relacionados
+`src/sintactico.nim`, `parseOracion`.
+
+### Estado
+Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+
+## D024 — Corrección automática conservadora
+
+**Fecha de documentación:** 2026-12-03
+**Alcance:** Revisión final del proyecto.
+
+### Problema
+La menor distancia de edición podía transformar `tiene` en `viene`.
+
+### Decisión
+Aplicar equivalencias únicas y sugerencias autorizadas expresamente mediante `sintaxis.corrector.auto.*`; conservar el resto como sugerencias.
+
+### Justificación
+La similitud ortográfica no garantiza equivalencia semántica. La autorización es una política del vocabulario del proyecto, no una regla universal (por ejemplo, `ano` también existe en español).
+
+### Prueba y resultado
+En las pruebas de consola, `tiene` permaneció sin reemplazar, `aguat` se corrigió a `agua` y `agua` se conservó.
+
+### Archivos relacionados
+`src/registro_correcciones.nim`, `BD/motor_v1.sql`.
+
+### Estado
+Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+
+## D025 — Políticas de generación consultadas en SQLite
+
+**Fecha de documentación:** 2026-12-03
+**Alcance:** Revisión final del proyecto.
+
+### Problema
+Persistían decisiones y valores alternativos en el código de generación.
+
+### Decisión
+Consultar las reglas de clusividad, orden, posición del poseedor y cantidad, y evidencialidad predeterminada; retener cuando falta una regla requerida en los casos modificados.
+
+### Justificación
+Separa la política lingüística de la lógica del motor. La clusividad inferida es una convención del proyecto, no una propiedad general del español.
+
+### Prueba y resultado
+Se verificó la retención de Kethari al eliminar `orden` de una copia y la existencia de `evidencial.defecto` en SQLite. La compilación con esta regla fue exitosa.
+
+### Archivos relacionados
+`BD/motor_v1.sql`, `src/sintactico.nim`, `src/generador_kethari.nim`, `src/generador_ozh.nim`.
+
+### Estado
+Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+
+## D026 — Validación semántica posterior a la generación
+
+**Fecha de documentación:** 2026-12-03
+**Alcance:** Revisión final del proyecto.
+
+### Problema
+Una frase gramaticalmente válida puede alterar el verbo, la negación o un participante.
+
+### Decisión
+Comparar los tokens de salida con la RI en la fase 8, después de la validación léxica y sintáctica; bloquear discrepancias sin desactivar las restricciones SQLite.
+
+### Justificación
+Refuerza el control de la salida. No demuestra equivalencia universal ni detecta toda pérdida previa a la RI.
+
+### Prueba y resultado
+Suites previstas: `casos_esperados.nim` (38 pares) y `prueba_semantica.nim` (8 casos). La salida final de las suites debe archivarse como evidencia.
+
+### Archivos relacionados
+`src/validador_semantico.nim`, `src/axios.nim`.
+
+### Estado
+Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+
+## D027 — Retrotraducción como funcionalidad adicional
+
+**Fecha de documentación:** 2026-12-03
+**Alcance:** Revisión final del proyecto.
+
+### Problema
+Se requiere una operación inversa desde Kethari u Ozh.
+
+### Decisión
+Reutilizar los validadores, el vocabulario versionado y la morfología española; devolver glosas, interpretaciones y frases posibles cuando se puedan reconstruir.
+
+### Justificación
+La traducción no siempre es reversible de forma unívoca; deben mantenerse las alternativas y advertencias.
+
+### Prueba y resultado
+Se observó la salida `15 naves vinieron.` del módulo independiente. El objetivo de `prueba_retrotraduccion.nim` es 92 comprobaciones (76 de reconocimiento y 16 específicas); conservar el resultado real de consola.
+
+### Archivos relacionados
+`src/retrotraduccion.nim`, `src/axios.nim`.
+
+### Estado
+Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+
+## D028 — Regresión final y conservación de la base
+
+**Fecha de documentación:** 2026-12-03
+**Alcance:** Revisión final del proyecto.
+
+### Problema
+Las nuevas políticas pueden alterar casos anteriores o depender de la versión activa.
+
+### Decisión
+Ejecutar las suites sobre una copia de la base actualizada; verificar integridad y claves foráneas. No borrar el historial ni fabricar resultados o commits.
+
+### Justificación
+Permite reproducir las pruebas sin afectar el expediente original.
+
+### Prueba y resultado
+Guardar salidas de las suites, `PRAGMA integrity_check;` y `PRAGMA foreign_key_check;`. La confirmación conversacional no sustituye los resultados de consola.
+
+### Archivos relacionados
+`tests/`, `BD/`, `README.md`.
+
+### Estado
+Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
 
 ## Resumen de decisiones
 
@@ -698,3 +838,9 @@ Implementado y probado.
 | D020 | Política de no invención: retención del verbo `ir` y desconocidas | Completado |
 | D021 | Validadores independientes *Round-Trip* para Kethari y Ozh | Completado |
 | D022 | Carga dinámica, separación de conceptos (`teka`/`mak`) e histórico por fecha | Completado |
+| D023 | Retención de clíticos no representables | Documentado en revisión final |
+| D024 | Corrección automática conservadora | Documentado en revisión final |
+| D025 | Políticas de generación consultadas en SQLite | Documentado en revisión final |
+| D026 | Validación semántica posterior a la generación | Documentado en revisión final |
+| D027 | Retrotraducción como funcionalidad adicional | Documentado en revisión final |
+| D028 | Regresión final y conservación de la base | Documentado en revisión final |

@@ -9,7 +9,7 @@
 
 ## 1. Arquitectura General del Compilador-Traductor (Pipeline de 8 Fases)
 
-El traductor de Expediente Axios sigue una arquitectura clásica de compilador retargetable (*front-end* de español → Representación Intermedia neutra → dos *back-ends* para Kethari y Ozh → verificación *Round-Trip* independiente), con **SQLite como única fuente de verdad** para todo el léxico, dígitos y reglas gramaticales.
+El traductor de Expediente Axios sigue una arquitectura clásica de compilador retargetable (*front-end* de español → Representación Intermedia neutra → dos *back-ends* para Kethari y Ozh → verificación *Round-Trip* independiente), con **SQLite como fuente del léxico, los dígitos y las políticas lingüísticas configuradas**, y Nim como motor de análisis y generación. Algunas decisiones estructurales siguen formando parte del código.
 
 ```mermaid
 flowchart LR
@@ -23,6 +23,10 @@ flowchart LR
     F6 --> F7O["7b. Generador Ozh<br/>(generador_ozh.nim)"]
     F7K --> F8K["8a. Validador Kethari<br/>(validador_kethari.nim)"]
     F7O --> F8O["8b. Validador Ozh<br/>(validador_ozh.nim)"]
+    F8K --> SEM["8. Comparación semántica con RI"]
+    F8O --> SEM
+    F6 --> SEM
+    SEM --> OUT["Salida validada o diagnóstico"]
     DB[("SQLite Local<br/>versionado + trazas")] <--> F1
     DB <--> F3
     DB <--> F4
@@ -34,9 +38,9 @@ flowchart LR
 ```
 
 ### Cumplimiento estricto de las Tres Condiciones de Axios
-1. **Ninguna pregunta se pierde:** `registrarPregunta` persiste el texto original antes de ejecutar la Fase 1 y el sistema siempre responde con traducción validada o explicación detallada.
-2. **No se transmite nada que no pueda releerse:** la Fase 8 ejecuta `validador_kethari.nim` y `validador_ozh.nim` de manera totalmente independiente; además, el trigger SQLite `preguntas_completar` bloquea el estado `'completada'` si no existen ambas traducciones validadas.
-3. **No se inventa nada:** toda palabra, dígito y regla gramatical proviene de `entradas_lexicas`, `digitos` y `reglas` en SQLite; palabras desconocidas y usos principales del verbo `ir` se retienen en `motivosRetencion` y detienen ambos generadores.
+1. **Ninguna pregunta se pierde:** `registrarPregunta` persiste el texto original antes de ejecutar la Fase 1 y el sistema procura responder con traducción validada o explicación detallada. Un error de ejecución puede interrumpir la respuesta.
+2. **No se transmite nada que no pueda releerse:** la Fase 8 ejecuta `validador_kethari.nim` y `validador_ozh.nim` antes de contrastar sus tokens con la RI mediante `validador_semantico.nim`; además, el trigger SQLite `preguntas_completar` bloquea el estado `'completada'` si no existen ambas traducciones validadas.
+3. **No se inventa nada:** el vocabulario, los dígitos y las políticas configuradas provienen de `entradas_lexicas`, `digitos` y `reglas` en SQLite; palabras desconocidas y usos principales del verbo `ir` se retienen en `motivosRetencion` y detienen ambos generadores.
 
 ---
 
@@ -238,7 +242,7 @@ erDiagram
 |---|---|---|
 | **Falta de tildes y signos** (`cuando vienen ustedes`, `¿Tu quieres aguat?`) | `corrector.nim` corrige equivalencias unívocas (`cuando` → `cuándo`) sin alterar palabras válidas; `sintactico.nim` desambigua `tu`/`tú` y `el`/`él` mediante retroceso LL (`<sintagma-nominal>` vs `<pronombre>`). | `corrector.nim`, `sintactico.nim` |
 | **Falta de `ñ`** (`Esperamos un ano.`) | `normalizacion.tolerancia.ñ = n` permite sugerir `ano` → `año` (distancia 1) sin tocar la palabra válida `año` ni relajar el límite para palabras cortas arbitrarias (`xyz` sigue desconocida). | `normalizador.nim`, `corrector.nim` |
-| **Empate singular/plural por typo** (`aguat` ↔ `agua`/`aguas`) | Si un empate Levenshtein es estrictamente un par `(singular, plural)` del mismo sustantivo según SQLite, `seleccionarCorreccionesAutomaticas` lo resuelve por el determinante/número previo; otros empates (`envio`, `pato`) se conservan sin adivinar. | `registro_correcciones.nim` |
+| **Empate singular/plural por typo** (`aguat` ↔ `agua`/`aguas`) | La revisión aplica solo equivalencias únicas o sugerencias autorizadas por `sintaxis.corrector.auto.*` en SQLite; los demás empates se conservan sin reemplazo automático. | `registro_correcciones.nim` |
 | **Ambigüedad temporal/verbal** (`enviamos`, `hablamos`, `envio`, `fui`) | Se desambigua por concordancia sujeto-verbo y adverbios temporales (`ayer`, `antes`, `mañana`). Si persiste ambigüedad, se conserva en `verbo.alternativas`. | `morfologia.nim`, `sintactico.nim` |
 | **Verbo `ir` como verbo principal** (`Nosotros fuimos al hogar.`, `Voy al planeta.`) | `ir` solo es válido como auxiliar de `ir + a + infinitivo`. En uso principal o con preposición direccional se **retiene** con explicación (nunca se inventa `vin`). | `sintactico.nim`, `generador_*.nim` |
 | **Palabra desconocida** (`¿Quieren comida?`, `Tu planeta azul.`) | Se registra en `ri.motivosRetencion`; ambos generadores verifican `motivosRetencion.len > 0` al inicio y retornan `ceRetendido` sin salida parcial. | `sintactico.nim`, `generador_*.nim` |
@@ -258,9 +262,59 @@ El proyecto cuenta con pruebas unitarias por módulo y dos suites principales de
 
 ## 7. Declaración de Uso de Herramientas de Inteligencia Artificial
 
-En cumplimiento con la sección 7 del enunciado del proyecto (*Sustentación*), se declara explícitamente que durante el desarrollo se utilizó **Antigravity** (asistente de ingeniería basado en IA) como herramienta de apoyo técnico para:
+En cumplimiento con la sección 7 del enunciado del proyecto (*Sustentación*), se declara explícitamente que durante el desarrollo se utilizaron **Antigravity y ChatGPT** como herramientas de apoyo técnico para:
 - Auditoría del repositorio frente a la rúbrica oficial y detección de bugs lingüísticos/estructurales.
 - Asistencia en la refactorización del analizador sintáctico descendente recursivo, validadores *Round-Trip*, cargador dinámico y eliminación de reglas quemadas en código.
 - Diseño y verificación de pruebas automáticas y documentación técnica.
 
 **Aclaración técnica obligatoria:** el sistema entregado **no utiliza ningún modelo de lenguaje, API de inteligencia artificial, servicio en red, librería de NLP ni generador de analizadores**. Toda la lógica del compilador-traductor se ejecuta de forma 100 % determinista, local y sin conexión sobre Nim y SQLite.
+
+---
+
+## 8. Revisión final del motor
+
+### 8.1 Conservación de información y políticas configurables
+
+La decisión D023 evita sobrescribir o descartar un clítico cuando no puede representarse junto a un objeto nominal. La decisión D024 separa las sugerencias de Levenshtein de las correcciones autorizadas. La distancia de edición por sí sola no constituye una prueba de equivalencia.
+
+Las políticas revisadas en D025 incluyen `sintaxis.clusividad.*`, `orden`, `poseedor.posicion`, `numero.posicion` y `evidencial.defecto`. Esta última remite a una clave evidencial de Ozh (por defecto, `evidencial.reportado`). Se conserva la agrupación de tiempos y otras decisiones estructurales del motor; no se afirma que toda decisión esté externalizada.
+
+### 8.2 Comparación semántica en la fase 8
+
+`validador_semantico.nim` añade comprobaciones del predicado (concepto, tiempo agrupado y negación), entidades, interrogativos, posesión, cantidades, plural Kethari, clusividad Kethari y evidencialidad Ozh. La integración en `axios.nim` utiliza los tokens reconocidos por los validadores de destino y los contrasta con la RI. Una discrepancia impide la aprobación y conserva el diagnóstico. El trigger `preguntas_completar` permanece activo.
+
+La comparación se limita a los rasgos comprobados: no recupera información perdida antes de la RI, ni garantiza equivalencia semántica general. Ozh no marca el plural nominal como Kethari; los tiempos agrupados, los complementos y las preposiciones pueden perder matices.
+
+### 8.3 Retrotraducción (adicional)
+
+```mermaid
+flowchart LR
+    A[Entrada Kethari u Ozh] --> B[Validación léxica y sintáctica]
+    B --> C[Conceptos y rasgos reconocidos]
+    DB[(SQLite versionado)] --> C
+    C --> D[Reconstrucción y morfología española]
+    DB --> D
+    D --> E[Glosas, lecturas y frases posibles]
+```
+
+El módulo `retrotraduccion.nim` expone `retroKethari` y `retroOzh`. La orden `retrotraducir` permite seleccionar idioma, versión y base de datos. Con `--traza` se presentan las glosas. Ejemplos de uso:
+
+```powershell
+.\build\axios.exe retrotraducir kethari "an dahl thal" --bd BD/BaseAxios_evidencial_pruebas.db --traza
+.\build\axios.exe retrotraducir ozh "lom mar ʔen naʔ" --bd BD/BaseAxios_evidencial_pruebas.db --traza
+```
+
+Las frases son orientativas. El módulo puede ofrecer varias conjugaciones o equivalentes, o solamente lecturas estructuradas en construcciones ambiguas (por ejemplo posesión o interrogación). No se garantiza recuperar la oración original literalmente.
+
+### 8.4 Evidencias de regresión
+
+| Suite o control | Objetivo de revisión |
+|---|---|
+| `tests/casos_esperados.nim` | 38 pares con comprobaciones semánticas |
+| `tests/prueba_semantica.nim` | 8 pruebas del predicado |
+| `tests/prueba_retrotraduccion.nim` | 76 reconocimientos inversos y 16 comprobaciones específicas |
+| `tests/prueba_integracion.nim` y suites unitarias | Regresión de las funcionalidades anteriores |
+| `PRAGMA integrity_check;` | `ok` |
+| `PRAGMA foreign_key_check;` | Ninguna fila |
+
+Estos totales son objetivos, no resultados certificados de la versión final. Se deben adjuntar las salidas reales de consola antes de la entrega. Las 76 pruebas de reconocimiento inverso no equivalen a 76 reconstrucciones completas en español.
