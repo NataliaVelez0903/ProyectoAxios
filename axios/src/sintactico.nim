@@ -1093,16 +1093,50 @@ proc inferirSujetoDesdeBD(ctx: Contexto, verbo: VerboRI): Entidad =
   result = construirEntidad(ctx, concepto, forma, "pronombre", rasgos.persona, rasgos.numero)
 
 proc aplicarClusividadYPosesionTercera(ctx: Contexto, ri: var RepresentacionIntermedia) =
-  let esPasado = ri.verbo.tiempo in {tgPreterito, tgImperfecto, tgProspectivoPasado}
+
   let objEsSegunda =
     ri.objeto.persona == pgDos or
     ri.objeto.concepto == buscarReglaEs(ctx.reglasSintaxis, "sintaxis.sujeto_tacito.2.singular") or
     ri.objeto.concepto == buscarReglaEs(ctx.reglasSintaxis, "sintaxis.sujeto_tacito.2.plural")
 
   let conceptoNosotros = buscarReglaEs(ctx.reglasSintaxis, "sintaxis.sujeto_tacito.1.plural")
+    # Consultar la politica de clusividad almacenada en SQLite.
+  var valorClusividad = ""
+
+  if objEsSegunda:
+    valorClusividad = buscarReglaEs(
+      ctx.reglasSintaxis,
+      "sintaxis.clusividad.objeto_segunda"
+    )
+
+  if valorClusividad.len == 0:
+    valorClusividad = buscarReglaEs(
+      ctx.reglasSintaxis,
+      "sintaxis.clusividad.tiempo." & $ri.verbo.tiempo
+    )
+
+  if valorClusividad.len == 0:
+    valorClusividad = buscarReglaEs(
+      ctx.reglasSintaxis,
+      "sintaxis.clusividad.defecto"
+    )
+
   let clus =
-    if objEsSegunda or esPasado: clExclusivo
-    else: clInclusivo
+    case valorClusividad
+    of "exclusivo": clExclusivo
+    of "inclusivo": clInclusivo
+    else: clNoAplica
+
+  if clus == clNoAplica and conceptoNosotros.len > 0:
+    if ri.sujeto.concepto == conceptoNosotros or
+       (ri.sujeto.posesion.isSome and
+        ri.sujeto.posesion.get().poseedorConcepto == conceptoNosotros) or
+       (ri.objeto.posesion.isSome and
+        ri.objeto.posesion.get().poseedorConcepto == conceptoNosotros):
+      agregarRetencionUnica(
+        ri,
+        "No existe una regla valida de clusividad en SQLite"
+      )
 
   if conceptoNosotros.len > 0:
     if ri.sujeto.concepto == conceptoNosotros:
@@ -1194,9 +1228,31 @@ proc parseOracion*(ctx: Contexto, analisis: ResultadoAnalisis): ResultadoSintaxi
     result.ri = p.ri
     return
 
-  # Si hubo clitico de objeto sin objeto explicito posterior, asignarlo como objeto.
-  if p.cliticoObjeto.isSome and p.ri.objeto.concepto.len == 0:
-    p.ri.objeto = p.cliticoObjeto.get()
+    # Comprobar que el clitico no se pierda durante el analisis.
+  if p.cliticoObjeto.isSome:
+    let clitico = p.cliticoObjeto.get()
+
+    if p.ri.objeto.concepto.len == 0:
+      p.ri.objeto = clitico
+
+    elif p.ri.objeto.categoria != "pronombre":
+      agregarRetencionUnica(
+        p.ri,
+        "No se puede representar el clitico " &
+        clitico.forma & " junto con el objeto " &
+        p.ri.objeto.forma
+      )
+
+      registrarPaso(
+        p.ri,
+        "clitico",
+        clitico.forma,
+        p.ri.objeto.forma,
+        "retenida"
+      )
+
+  # Reajustar interpretacion verbal ambigua con el contexto final (sujeto / adverbios).
+  p.reajustarVerboConContextoFinal()
 
   # Reajustar interpretacion verbal ambigua con el contexto final (sujeto / adverbios).
   p.reajustarVerboConContextoFinal()

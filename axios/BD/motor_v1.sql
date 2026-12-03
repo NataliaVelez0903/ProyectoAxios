@@ -156,6 +156,11 @@ WITH nuevas_reglas (idioma, clave, valor, fundamento) AS (
         ('es', 'sintaxis.articulo.unos', 'plural',   'Articulo indefinido masculino plural.'),
         ('es', 'sintaxis.articulo.unas', 'plural',   'Articulo indefinido femenino plural.'),
 
+         -- Correcciones ortograficas autorizadas.
+        ('es', 'sintaxis.corrector.auto.aguat', 'agua', 'Errata reconocida mediante Levenshtein.'),
+        ('es', 'sintaxis.corrector.auto.ano', 'año', 'Tolerancia documentada para teclados sin enye.'),
+        ('es', 'sintaxis.corrector.auto.llegn', 'llegan', 'Errata reconocida mediante Levenshtein.'),
+
         -- Sintaxis del español: preposiciones.
         ('es', 'sintaxis.preposicion.a',     'direccion',   'Preposicion de objeto o direccion.'),
         ('es', 'sintaxis.preposicion.al',    'direccion',   'Contraccion a + el.'),
@@ -247,9 +252,19 @@ WITH nuevas_reglas (idioma, clave, valor, fundamento) AS (
         ('es', 'sintaxis.signo.fin.punto',         '.', 'Punto final de oracion.'),
         ('es', 'sintaxis.signo.separador.coma',    ',', 'Coma separadora.'),
 
+                -- Reglas de desambiguacion de clusividad.
+        ('es', 'sintaxis.clusividad.tiempo.tgPreterito', 'exclusivo', 'Heuristica de clusividad en preterito.'),
+        ('es', 'sintaxis.clusividad.tiempo.tgImperfecto', 'exclusivo', 'Heuristica de clusividad en imperfecto.'),
+        ('es', 'sintaxis.clusividad.tiempo.tgProspectivoPasado', 'exclusivo', 'Heuristica de clusividad en pasado prospectivo.'),
+        ('es', 'sintaxis.clusividad.objeto_segunda', 'exclusivo', 'El interlocutor aparece como objeto.'),
+        ('es', 'sintaxis.clusividad.defecto', 'inclusivo', 'Interpretacion predeterminada del proyecto.'),
+
         -- Destino Kethari: distinción clusiva documentada en BD (sin hardcoding en Nim).
         ('kethari', 'pronombre.nosotros.inclusivo', 'anul', 'an + ul: nosotros inclusivo (incluye al oyente; senales dia 2 y 7).'),
         ('kethari', 'pronombre.nosotros.exclusivo', 'anir', 'an + ir: nosotros exclusivo (excluye al oyente; senales dia 1, 4 y 10).'),
+        -- Politica de evidencialidad predeterminada de Ozh.
+        ('ozh', 'evidencial.defecto', 'evidencial.reportado', 'D017: politica del proyecto cuando la evidencia no esta especificada.'),
+
 
         -- Destino Ozh: posición explícita del número antes del sustantivo.
         ('ozh', 'numero.posicion', 'antes_sustantivo', 'En Ozh el numero antecede al sustantivo (ej. ois-ulo gor, sab drum).')

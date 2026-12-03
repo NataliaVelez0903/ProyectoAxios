@@ -181,34 +181,29 @@ proc seleccionarCorreccionesAutomaticas*(
   analisis: ResultadoAnalisis,
   reglasSintaxis: openArray[tuple[clave, valor: string]] = @[]
 ): seq[SeleccionCorreccion] =
-  ## Selecciona automaticamente solo correcciones univocas y seguras
-  ## (equivalencias sin tilde, sugerencia unica por Levenshtein/tolerancia,
-  ## o empate estrictamente singular/plural del mismo sustantivo resuelto por contexto).
-  ## Nunca modifica palabras validas ni desempata ambiguedades lexicas a ciegas.
+
   for palabra in analisis.palabras:
     let eval = palabra.correccion
-    if eval.estado in {ecEquivalente, ecSugerida} and
-       eval.candidatos.len == 1 and
-       eval.candidatos[0] != palabra.token.lexema:
+    var elegido = ""
+
+    # Aceptar equivalencias ortograficas unicas.
+    if eval.estado == ecEquivalente and eval.candidatos.len == 1:
+      elegido = eval.candidatos[0]
+
+    # Consultar las correcciones autorizadas en SQLite.
+    elif eval.estado in {ecSugerida, ecAmbigua}:
+      for regla in reglasSintaxis:
+        if regla.clave == "sintaxis.corrector.auto." & palabra.token.lexema and
+           regla.valor in eval.candidatos:
+          elegido = regla.valor
+          break
+
+    # Aplicar solamente las correcciones autorizadas.
+    if elegido.len > 0 and elegido != palabra.token.lexema:
       result.add(SeleccionCorreccion(
         indiceToken: palabra.indiceToken,
-        reemplazo: eval.candidatos[0]
+        reemplazo: elegido
       ))
-    elif eval.estado == ecAmbigua and
-         eval.candidatos.len == 2 and
-         reglasSintaxis.len > 0:
-      let par = esParSingularPlural(eval.candidatos[0], eval.candidatos[1], reglasSintaxis)
-      if par.esPar:
-        let elegido =
-          if contextoAnteriorEsPlural(analisis, palabra.indiceToken, reglasSintaxis):
-            par.plural
-          else:
-            par.singular
-        if elegido != palabra.token.lexema:
-          result.add(SeleccionCorreccion(
-            indiceToken: palabra.indiceToken,
-            reemplazo: elegido
-          ))
 
 
 proc analizarYCorregir*(

@@ -80,19 +80,29 @@ proc aplicarNumeroYPlural(
       candidato.motivo = candidato.motivo & " Sin forma destino para poseedor: " & posInfo.poseedorConcepto
       return ""
     let posicionPos = usarRegla(candidato, gen.reglas, "poseedor.posicion")
-    if posicionPos == "despues_poseido":
+    case posicionPos
+    of "antes_poseido":
+      sustantivo = poseedor & " " & sustantivo
+    of "despues_poseido":
       sustantivo = sustantivo & " " & poseedor
     else:
-      sustantivo = poseedor & " " & sustantivo
+      candidato.motivo = candidato.motivo &
+        " Falta regla valida de poseedor.posicion en SQLite"
+      return ""
 
   # Cantidad sobre la entidad (segun regla numero.posicion y sistema numerico en SQLite).
   if entidad.cantidad.isSome:
     let numeroTxt = formatearNumero(gen.sistema, entidad.cantidad.get().valor)
     let posicionNum = usarRegla(candidato, gen.reglas, "numero.posicion")
-    if posicionNum == "despues_sustantivo":
+    case posicionNum
+    of "despues_sustantivo":
       sustantivo = sustantivo & " " & numeroTxt
-    else:
+    of "antes_sustantivo":
       sustantivo = numeroTxt & " " & sustantivo
+    else:
+      candidato.motivo = candidato.motivo &
+        " Falta regla valida de numero.posicion en SQLite"
+      return ""
 
   result = sustantivo
 
@@ -188,9 +198,12 @@ proc generarKethari*(gen: GeneradorDestino, ri: RepresentacionIntermedia): Candi
 
   # Aplicar el orden de constituyentes desde SQLite (regla "orden": sujeto,objeto,verbo).
   let ordenRegla = usarRegla(result, gen.reglas, "orden")
-  let constituyentes =
-    if ordenRegla.len > 0: ordenRegla.split(',')
-    else: @["sujeto", "objeto", "verbo"]
+  if ordenRegla.len == 0:
+    motivos.add("Falta regla de orden gramatical Kethari en SQLite")
+    finalizar(result, motivos)
+    return
+
+  let constituyentes = ordenRegla.split(',')
 
   for constituyente in constituyentes:
     case constituyente.strip()

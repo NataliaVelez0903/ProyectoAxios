@@ -69,21 +69,70 @@ proc realizarEntidad(
 
   result = resultado
 
-proc evidencialDeRI(candidato: var Candidato, gen: GeneradorDestino, ri: RepresentacionIntermedia): string =
-  let obligatorio = usarRegla(candidato, gen.reglas, "evidencial.obligatorio")
+proc evidencialDeRI(
+  candidato: var Candidato,
+  gen: GeneradorDestino,
+  ri: RepresentacionIntermedia
+): string =
+  let obligatorio = usarRegla(
+    candidato,
+    gen.reglas,
+    "evidencial.obligatorio"
+  )
 
   case ri.evidencia
   of evObservacionDirecta:
-    result = usarRegla(candidato, gen.reglas, "evidencial.directo")
+    result = usarRegla(
+      candidato,
+      gen.reglas,
+      "evidencial.directo"
+    )
+
   of evInferido:
-    result = usarRegla(candidato, gen.reglas, "evidencial.inferido")
+    result = usarRegla(
+      candidato,
+      gen.reglas,
+      "evidencial.inferido"
+    )
+
   of evReportado:
-    result = usarRegla(candidato, gen.reglas, "evidencial.reportado")
+    result = usarRegla(
+      candidato,
+      gen.reglas,
+      "evidencial.reportado"
+    )
+
   of evNoEspecificada:
-    result = usarRegla(candidato, gen.reglas, "evidencial.reportado")
-    candidato.traza.add("D017: evidencial " & result & " por defecto")
+    let claveDefecto = usarRegla(
+      candidato,
+      gen.reglas,
+      "evidencial.defecto"
+    )
+
+    if claveDefecto notin [
+      "evidencial.directo",
+      "evidencial.inferido",
+      "evidencial.reportado"
+    ]:
+      candidato.motivo = candidato.motivo &
+        " Falta politica valida de evidencialidad en SQLite"
+      return ""
+
+    result = usarRegla(
+      candidato,
+      gen.reglas,
+      claveDefecto
+    )
+
+    candidato.traza.add(
+      "D017: evidencial " & result &
+      " por defecto segun SQLite"
+    )
+
     if obligatorio == "1":
-      candidato.traza.add("D017: entrada sin fuente evidencial explicita")
+      candidato.traza.add(
+        "D017: entrada sin fuente evidencial explicita"
+      )
 
 proc finalizar(candidato: var Candidato, motivos: var seq[string]) =
   if candidato.motivo.len > 0:
@@ -167,9 +216,12 @@ proc generarOzh*(gen: GeneradorDestino, ri: RepresentacionIntermedia): Candidato
 
   # Aplicar el orden de constituyentes desde SQLite (regla "orden": verbo,evidencial,sujeto,objeto).
   let ordenRegla = usarRegla(result, gen.reglas, "orden")
-  let constituyentes =
-    if ordenRegla.len > 0: ordenRegla.split(',')
-    else: @["verbo", "evidencial", "sujeto", "objeto"]
+  if ordenRegla.len == 0:
+    motivos.add("Falta regla de orden gramatical Ozh en SQLite")
+    finalizar(result, motivos)
+    return
+
+  let constituyentes = ordenRegla.split(',')
 
   for constituyente in constituyentes:
     case constituyente.strip()
