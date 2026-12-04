@@ -1,4 +1,4 @@
-import std/[os, options, strutils]
+import std/[os, options, strutils, unicode]
 import db_connector/db_sqlite
 import base_datos
 import datos_destino
@@ -99,21 +99,58 @@ type
     numero: string
     pronombre: bool
 
+proc reglaRetro(reglas: openArray[tuple[clave, valor: string]],
+                clave: string): string =
+  for regla in reglas:
+    if regla.clave == clave:
+      return regla.valor
+  result = ""
+
 proc pluralEs(palabra: string,
               reglas: openArray[tuple[clave, valor: string]]): string =
-  # Invertir las reglas de plural nominal presentes en SQLite.
+  if palabra.len == 0: return ""
+  const prefijo = "sintaxis.plural.regla."
+  var terminacion, sufijo: string
+
+  # Aplicar primero la sustitucion mas especifica documentada en SQLite.
   for regla in reglas:
-    if regla.clave == "sintaxis.plural.regla.ces" and
-       regla.valor.len > 0 and palabra.endsWith(regla.valor):
-      return palabra[0 ..< palabra.len - regla.valor.len] & "ces"
-  let vocal = palabra.endsWith("a") or palabra.endsWith("e") or
-              palabra.endsWith("i") or palabra.endsWith("o") or
-              palabra.endsWith("u")
-  let sufijo = if vocal: "s" else: "es"
+    if regla.clave.startsWith(prefijo) and
+       regla.clave.len > prefijo.len and
+       regla.valor.len > terminacion.len and
+       palabra.endsWith(regla.valor):
+      terminacion = regla.valor
+      sufijo = regla.clave[prefijo.len .. ^1]
+  if terminacion.len > 0:
+    return palabra[0 ..< palabra.len - terminacion.len] & sufijo
+
+  # Las clases de terminacion y la seleccion de sufijos son datos.
+  let vocales = reglaRetro(reglas, "sintaxis.retro.plural.vocales")
+  if vocales.len == 0: return ""
+  let ultima = palabra.toRunes()[^1]
+  let clase = if ultima in vocales.toRunes(): "vocal" else: "consonante"
+  let clave = reglaRetro(reglas, "sintaxis.retro.plural." & clase)
+  if not clave.startsWith(prefijo) or clave.len <= prefijo.len:
+    return ""
   for regla in reglas:
-    if regla.clave == "sintaxis.plural.regla." & sufijo:
-      return palabra & sufijo
-  return ""
+    if regla.clave == clave and regla.valor.len == 0:
+      return palabra & clave[prefijo.len .. ^1]
+  result = ""
+
+proc rasgosValidos(valor: string): bool =
+  let partes = strutils.split(valor, '|')
+  if partes.len != 2 or partes[1] notin ["singular", "plural"]:
+    return false
+  try:
+    return parseInt(partes[0]) in 1..3
+  except ValueError:
+    return false
+
+proc capitalizarEs(texto: string): string =
+  let caracteres = texto.toRunes()
+  if caracteres.len == 0: return ""
+  result = $unicode.toUpper(caracteres[0])
+  for i in 1 ..< caracteres.len:
+    result.add($caracteres[i])
 
 proc gruposEs(texto: string, formas: openArray[FormaLexica],
               reglas: openArray[tuple[clave, valor: string]]): seq[GrupoEs] =
@@ -122,6 +159,17 @@ proc gruposEs(texto: string, formas: openArray[FormaLexica],
   var limpio = texto.replace(" [inclusivo]", "").replace(" [exclusivo]", "")
   var plural = " [plural]" in limpio
   limpio = limpio.replace(" [plural]", "")
+  let personaNominal = reglaRetro(reglas, "sintaxis.retro.nominal.persona")
+  let cantidadSingular = reglaRetro(reglas, "sintaxis.retro.cantidad.singular")
+  if personaNominal.len == 0 or cantidadSingular.len == 0:
+    return
+  var persona, singular: int
+  try:
+    persona = parseInt(personaNominal)
+    singular = parseInt(cantidadSingular)
+  except ValueError:
+    return
+  if persona notin 1..3 or singular < 0: return
   var cantidad = ""
   let espacio = limpio.find(' ')
   if espacio > 0:
@@ -129,24 +177,30 @@ proc gruposEs(texto: string, formas: openArray[FormaLexica],
     try:
       let n = parseInt(prefijo)
       cantidad = prefijo & " "
-      plural = n != 1 or plural
+      plural = n != singular or plural
       limpio = limpio[espacio + 1 .. ^1]
     except ValueError:
       discard
-  for alternativa in limpio.split(" / "):
-    var g = GrupoEs(texto: alternativa, persona: 3,
+  for alternativa in strutils.split(limpio, " / "):
+    var g = GrupoEs(texto: alternativa, persona: persona,
                     numero: (if plural: "plural" else: "singular"))
     for forma in formas:
       if forma.forma != alternativa: continue
       for regla in reglas:
         if regla.clave != "sintaxis.pronombre." & forma.concepto: continue
-        let rasgos = regla.valor.split('|')
-        if rasgos.len == 2:
+        if rasgosValidos(regla.valor):
+          let rasgos = strutils.split(regla.valor, '|')
           g.persona = parseInt(rasgos[0])
           g.numero = rasgos[1]
           g.pronombre = true
-    # Usted comparte concepto con tu, pero concuerda en tercera persona.
-    if alternativa == "usted": g.persona = 3
+    # Excepciones por forma superficial, no por palabras escritas en Nim.
+    if g.pronombre:
+      let ajuste = reglaRetro(reglas, "sintaxis.retro.concordancia." & alternativa)
+      if ajuste.len > 0:
+        if not rasgosValidos(ajuste): continue
+        let rasgos = strutils.split(ajuste, '|')
+        g.persona = parseInt(rasgos[0])
+        g.numero = rasgos[1]
     if not g.pronombre and plural:
       g.texto = pluralEs(alternativa, reglas)
     if g.texto.len > 0:
@@ -161,7 +215,7 @@ proc agregarOracionesEs(lecturas: openArray[string],
   for lectura in lecturas:
     if not lectura.startsWith("Sujeto: "): continue
     var sujeto, verbo, objeto, interrogativo: string
-    for parte in lectura.split(" | "):
+    for parte in strutils.split(lectura, " | "):
       if parte.startsWith("Sujeto: "): sujeto = parte[8 .. ^1]
       elif parte.startsWith("Verbo: "): verbo = parte[7 .. ^1]
       elif parte.startsWith("Objeto: "): objeto = parte[8 .. ^1]
@@ -173,7 +227,11 @@ proc agregarOracionesEs(lecturas: openArray[string],
     let marca = verbo.rfind(" [")
     if marca < 0 or not verbo.endsWith("]"): continue
     let tiempo = verbo[marca + 2 ..< verbo.len - 1]
-    let infinitivos = verbo[0 ..< marca].split(" / ")
+    let infinitivos = strutils.split(verbo[0 ..< marca], " / ")
+    let equivalenciaTiempo = reglaRetro(reglas, "sintaxis.retro.tiempo." & tiempo)
+    let tiempos = if equivalenciaTiempo.len > 0:
+                    strutils.split(equivalenciaTiempo, '|')
+                  else: @[tiempo]
     let sujetos = gruposEs(sujeto, formas, reglas)
     var objetos = @[GrupoEs()]
     if objeto.len > 0: objetos = gruposEs(objeto, formas, reglas)
@@ -183,34 +241,112 @@ proc agregarOracionesEs(lecturas: openArray[string],
         for f in conjugaciones:
           if f.infinitivo notin infinitivos or f.persona != s.persona or
              f.numero != s.numero: continue
-          if tiempo == "pasado":
-            if f.tiempo notin ["preterito", "imperfecto"]: continue
-          elif f.tiempo != tiempo:
-            continue
+          if f.tiempo notin tiempos: continue
           var frase = s.texto & " "
           if negado: frase.add("no ")
           frase.add(f.forma)
           if o.texto.len > 0: frase.add(" " & o.texto)
-          frase = frase.capitalizeAscii()
-          if frase.startsWith("él "): frase = "Él " & frase[4 .. ^1]
+          frase = capitalizarEs(frase)
           if pregunta: frase = "¿" & frase & "?"
           else: frase.add(".")
           if frase notin result: result.add(frase)
 
-proc completarOraciones(db: DbConn, versionId: string,
-                        formas: openArray[FormaLexica], pregunta: bool,
-                        retro: var ResultadoRetro) =
-  let reglas = cargarReglasSintaxis(db, versionId)
+proc completarOraciones(
+  db: DbConn,
+  versionId: string,
+  formas: openArray[FormaLexica],
+  pregunta: bool,
+  retro: var ResultadoRetro
+) =
+
+  var reglas = cargarReglasSintaxis(db, versionId)
+
+  let version = obtenerVersionConFecha(db, versionId)
+
+  # Compatibilidad con versiones historicas.
+  # No modifica el conocimiento almacenado en SQLite.
+  if version.nombre in ["motor-1", "motor-2"]:
+
+    let reglasHistoricas = @[
+      (
+        clave: "sintaxis.retro.plural.vocales",
+        valor: "aeiou"
+      ),
+      (
+        clave: "sintaxis.retro.plural.vocal",
+        valor: "sintaxis.plural.regla.s"
+      ),
+      (
+        clave: "sintaxis.retro.plural.consonante",
+        valor: "sintaxis.plural.regla.es"
+      ),
+      (
+        clave: "sintaxis.retro.nominal.persona",
+        valor: "3"
+      ),
+      (
+        clave: "sintaxis.retro.cantidad.singular",
+        valor: "1"
+      ),
+      (
+        clave: "sintaxis.retro.concordancia.usted",
+        valor: "3|singular"
+      ),
+      (
+        clave: "sintaxis.retro.tiempo.pasado",
+        valor: "preterito|imperfecto"
+      )
+    ]
+
+    for regla in reglasHistoricas:
+
+      if reglaRetro(reglas, regla.clave).len == 0:
+        reglas.add(regla)
+
+  # Verificar que la politica este completa.
+  for clave in [
+    "sintaxis.retro.plural.vocales",
+    "sintaxis.retro.plural.vocal",
+    "sintaxis.retro.plural.consonante",
+    "sintaxis.retro.nominal.persona",
+    "sintaxis.retro.cantidad.singular",
+    "sintaxis.retro.tiempo.pasado"
+  ]:
+
+    if reglaRetro(reglas, clave).len == 0:
+
+      retro.advertencias.add(
+        "Version sin politica completa de retrotraduccion: " &
+        clave &
+        ". Se conservan glosas y lecturas."
+      )
+
+      return
+
   let conjugaciones = generarFormasVerbales(
     cargarReglasMorfologicas(db, versionId),
-    cargarVerbosEspanol(db, versionId))
-  retro.oraciones = agregarOracionesEs(retro.lecturas, formas, reglas,
-                                       conjugaciones, pregunta)
-  if retro.oraciones.len == 0:
-    retro.advertencias.add("No hay frase conjugada segura; consulte las lecturas y glosas.")
-  else:
-    retro.advertencias.add("Frases orientativas: el original exacto puede no ser recuperable.")
+    cargarVerbosEspanol(db, versionId)
+  )
 
+  retro.oraciones = agregarOracionesEs(
+    retro.lecturas,
+    formas,
+    reglas,
+    conjugaciones,
+    pregunta
+  )
+
+  if retro.oraciones.len == 0:
+
+    retro.advertencias.add(
+      "No hay frase conjugada segura; consulte las lecturas y glosas."
+    )
+
+  else:
+
+    retro.advertencias.add(
+      "Frases orientativas: el original exacto puede no ser recuperable."
+    )
 proc retroKethari*(db: DbConn, versionId, texto: string): ResultadoRetro =
   let val = cargarValidadorKethari(db, versionId)
   let analisis = validarKethari(val, texto)

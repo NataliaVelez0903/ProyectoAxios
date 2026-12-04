@@ -16,7 +16,13 @@ proc main() =
   let db = abrirBase(rutaBD)
   defer: cerrarBase(db)
 
-  let versionId = obtenerVersion(db, "motor-1")
+  let versionId =
+    if paramCount() > 1:
+      obtenerVersion(db, paramStr(2))
+    else:
+      obtenerVersionActual(db).id
+
+  echo "Version evaluada: ", versionId
 
   let valK = cargarValidadorKethari(db, versionId)
   let valO = cargarValidadorOzh(db, versionId)

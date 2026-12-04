@@ -911,53 +911,107 @@ proc reajustarVerboConContextoFinal(p: var Parser) =
       break
 
 proc parseClausulaInterrogativa(p: var Parser): bool =
-  ## <clausula-interrogativa>
-  ##   ::= <sintagma-interrogativo> [ <adverbio> ] <nucleo-verbal> [ <complementos-postverbales> ]
-  ##     | <sintagma-interrogativo> <sujeto-preverbal> [ <adverbio> ] <nucleo-verbal> [ <complementos-postverbales> ]
-  ##     | <sintagma-interrogativo> <sintagma-nominal> <nucleo-verbal> [ <complementos-postverbales> ]
   let marca = p.guardar()
+
+  # Conservar la preposicion inicial del interrogativo.
+  let preposicionInicial =
+    if not p.fin and p.actual.tipo == tkPalabra and
+       valorPreposicion(p.ctx, p.lexemaActual).len > 0:
+      p.lexemaActual
+    else:
+      ""
+
   if not p.parseSintagmaInterrogativo():
     return false
 
   p.parseAdverbios()
 
-  # Rama 1: <sintagma-interrogativo> <nucleo-verbal> ...
+  # Rama 1: interrogativo seguido directamente del verbo.
   let marcaVerbo = p.guardar()
   let verboDirecto = p.parseNucleoVerbal(none(Entidad))
+
   if verboDirecto.isSome:
     p.ri.verbo = verboDirecto.get()
     p.parseComplementosPostverbales(p.ri.verbo, false)
     p.parseAdverbios()
     return true
+
   p.restaurar(marcaVerbo)
 
-  # Rama 2 y 3: <sintagma-interrogativo> (<pronombre> | <sintagma-nominal>) <nucleo-verbal> ...
+  # Rama 2 y 3: interrogativo seguido de una entidad.
   let entPre = p.parseSujetoPreverbal()
+
   if entPre.isNone:
     p.restaurar(marca)
     return false
 
   let ent = entPre.get()
+
+  # Identificar el sustantivo que forma parte del interrogativo.
+  let esSustantivoInterrogado =
+    ent.categoria == "sustantivo" and
+    p.ri.tipo in {toPreguntaQue, toPreguntaCuantos}
+
+  # Un sustantivo interrogado con preposicion no debe
+  # utilizarse como sujeto para seleccionar el verbo.
+  let grupoInterrogadoConPrep =
+    preposicionInicial.len > 0 and
+    esSustantivoInterrogado
+
+  let sujetoParaVerbo =
+    if grupoInterrogadoConPrep:
+      none(Entidad)
+    else:
+      some(ent)
+
   p.parseAdverbios()
-  let verboConPre = p.parseNucleoVerbal(some(ent))
+
+  let verboConPre = p.parseNucleoVerbal(sujetoParaVerbo)
+
   if verboConPre.isNone:
     p.restaurar(marca)
     return false
 
   p.ri.verbo = verboConPre.get()
-  let valencia = valorValencia(p.ctx, p.ri.verbo.concepto)
 
-  # Decidir si entPre tras "que"/"cuantos" es objeto o sujeto.
-  let esSustantivoInterrogado =
-    ent.categoria == "sustantivo" and
-    p.ri.tipo in {toPreguntaQue, toPreguntaCuantos}
+  # Retener estructuras que la RI actual no puede representar.
+  if grupoInterrogadoConPrep:
+    let grupo =
+      preposicionInicial & " " &
+      p.ri.interrogativo & " " & ent.forma
 
+    agregarRetencionUnica(
+      p.ri,
+      "Complemento interrogativo preposicional no representable: " &
+      grupo
+    )
+
+    registrarPaso(
+      p.ri,
+      "complemento_interrogativo",
+      grupo,
+      ent.concepto,
+      "retenida"
+    )
+
+    p.interrogativoEsSujeto = false
+    p.interrogativoEsObjeto = true
+
+    p.parseComplementosPostverbales(p.ri.verbo, false)
+    p.parseAdverbios()
+
+    return true
+
+  let valencia = valorValencia(
+    p.ctx,
+    p.ri.verbo.concepto
+  )
+
+  # Conservar el comportamiento de las preguntas soportadas.
   if esSustantivoInterrogado and valencia == "transitivo":
-    # Ej. "¿Cuantos ciclos esperaran?", "¿Que mensaje enviaron?"
     p.ri.objeto = ent
     p.parseComplementosPostverbales(p.ri.verbo, false)
   else:
-    # Ej. "¿Cuantas naves llegaron?", "¿Cuando ustedes vendran?"
     p.ri.sujeto = ent
     p.parseComplementosPostverbales(p.ri.verbo, true)
 

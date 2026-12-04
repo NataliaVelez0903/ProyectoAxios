@@ -1,6 +1,6 @@
 # Proyecto Axios — Traductor Español → Kethari y Ozh
 
-Compilador-traductor con interfaz de línea de comandos y aplicación gráfica de escritorio desarrollado en **Nim** con base de conocimiento versionada en **SQLite**, diseñado para traducir preguntas y afirmaciones en español a las lenguas **Kethari** (SOV, base 6) y **Ozh** (VSO, base 10) diseñado para respetar las tres condiciones de Axios: ninguna pregunta se pierde, ninguna traducción se aprueba sin validación *Round-Trip* independiente y ninguna palabra se inventa.
+Compilador-traductor con interfaz de línea de comandos y aplicación gráfica de escritorio desarrollado en **Nim** con base de conocimiento versionada en **SQLite**, diseñado para traducir preguntas y afirmaciones en español a las lenguas **Kethari** (SOV, base 6) y **Ozh** (VSO, base 10), procurando respetar las tres condiciones de Axios: ninguna pregunta se pierde, ninguna traducción se aprueba sin validación *Round-Trip* independiente y ninguna palabra se inventa.
 
 Funciona **100 % local y sin conexión**, usando la biblioteca estándar de Nim (`std/*`), `db_connector/db_sqlite` y la API nativa Win32 para la interfaz gráfica, sin librerías de NLP, generadores de parsers ni APIs externas.
 
@@ -69,7 +69,8 @@ New-Item -ItemType Directory -Force datos
 if (Test-Path datos/BaseAxios_verificada.db) {
     throw "La base ya existe. Conserva el historial y usa otro nombre para una inicialización nueva."
 }
-sqlite3 datos/BaseAxios_verificada.db ".read inicializar.sql"
+sqlite3 -bail datos/BaseAxios_verificada.db ".read inicializar.sql"
+if ($LASTEXITCODE -ne 0) { throw "Falló la inicialización" }
 ```
 
 Verificación obligatoria de integridad:
@@ -78,7 +79,20 @@ Verificación obligatoria de integridad:
 sqlite3 datos/BaseAxios_verificada.db "PRAGMA integrity_check; PRAGMA foreign_key_check;"
 ```
 
-Salida esperada: `ok` y ninguna fila de error en claves foráneas. La base queda inicializada con 7 versiones encadenadas (`inicial-1` → `normalizacion-1` → `numeros-1` → `morfologia-1` → `morfologia-2` → `morfologia-3` → `motor-1`).
+Salida esperada: `ok` y ninguna fila de error en claves foráneas. La cadena prevista para la entrega contiene 9 versiones (`inicial-1` → `normalizacion-1` → `numeros-1` → `morfologia-1` → `morfologia-2` → `morfologia-3` → `motor-1` → `motor-2` → `motor-3`).
+
+Antes de inicializar, verificar que `BD/inicializar.sql` incluya al final, después de `motor_v1.sql`, las siguientes líneas (las rutas son relativas a `BD/`):
+
+```sql
+.read reglas/motor_v2.sql
+.read reglas/motor_v3.sql
+```
+
+No volver a ejecutar las migraciones sobre una base que ya contenga sus versiones. Para una base existente con historial, comprobar su versión, hacer un respaldo SQLite mediante `.backup` y aplicar solo las migraciones faltantes en una copia; validar la copia antes de actualizar la base principal. La cadena de nueve versiones se verificó en la base de pruebas; la inicialización limpia y la actualización de la base principal todavía se deben confirmar.
+
+```powershell
+sqlite3 datos/BaseAxios_verificada.db "SELECT id, nombre, version_padre_id FROM versiones_conocimiento ORDER BY id;"
+```
 
 ---
 
@@ -175,7 +189,9 @@ La reconstrucción es orientativa: no recupera necesariamente la oración origin
 ## Cambios de la revisión final
 
 - **Conservación de información:** se retienen las entradas con un clítico y un objeto nominal simultáneos cuando la representación no permite expresar ambos.
-- **Correcciones automáticas:** las equivalencias únicas y las sugerencias explícitamente autorizadas por reglas `sintaxis.corrector.auto.*` de SQLite se distinguen de las sugerencias sin autorización. La distancia de Levenshtein no basta para aplicar un reemplazo.
+- **Correcciones automáticas:** las equivalencias únicas y las sugerencias explícitamente autorizadas por reglas `sintaxis.corrector.auto.*` de SQLite se distinguen de las sugerencias sin autorización. La distancia de Levenshtein no basta para aplicar un reemplazo. `motor-2` añade corrección conservadora de duplicaciones contiguas (`aguua` → `agua`, `llegann` → `llegan`) con candidato único, distancia positiva dentro del límite y ausencia de interpretación morfológica. Los umbrales y activación se consultan desde SQLite.
+- **Interrogativos preposicionales:** «¿En qué planeta están?» se retiene conservando el sujeto tácito plural, sin confundir `planeta` con el sujeto.
+- **Retrotraducción configurable:** `motor-3` incorpora `sintaxis.retro.*` para plural, concordancia, cantidad y tiempos agrupados. Las versiones `motor-1` y `motor-2` conservan valores históricos de respaldo.
 - **Reglas de generación:** las políticas de clusividad, orden gramatical, posición del poseedor y número, y evidencialidad predeterminada consultan SQLite. La ausencia de una regla requerida debe impedir una generación que dependa de ella.
 - **Validación semántica:** el módulo `validador_semantico.nim` contrasta los tokens reconocidos con la representación intermedia. Incluye comprobaciones de predicado, tiempo, negación, entidades, interrogativos, posesión, cantidades, plural Kethari, clusividad y evidencialidad Ozh. Una discrepancia debe bloquear la aprobación.
 - **Alcance:** estas comprobaciones no demuestran equivalencia semántica universal. El motor está limitado al vocabulario, las construcciones documentadas y los rasgos que cada lengua puede representar. No se garantiza la conservación de todas las preposiciones ni la reconstrucción inequívoca de todos los roles.
@@ -191,16 +207,27 @@ cd BD
 New-Item -ItemType Directory -Force pruebas
 if (Test-Path pruebas/BaseAxios_regresion.db) { throw "Usa otro nombre para una base nueva" }
 sqlite3 -bail pruebas/BaseAxios_regresion.db ".read inicializar.sql"
+if ($LASTEXITCODE -ne 0) { throw "Falló la inicialización de pruebas" }
+sqlite3 pruebas/BaseAxios_regresion.db "SELECT id, nombre FROM versiones_conocimiento ORDER BY id;"
 cd ..
 ```
 
 ```powershell
 # Suite de 38 pares bilingües + validación léxica, sintáctica y semántica
-nim c -r tests/integracion/casos_esperados.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/integracion/casos_esperados.nim BD/pruebas/BaseAxios_regresion.db motor-3
 
 # Pruebas adicionales de significado y retrotraducción
-nim c -r tests/integracion/prueba_semantica.nim BD/pruebas/BaseAxios_regresion.db
-nim c -r tests/integracion/prueba_retrotraduccion.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/integracion/prueba_semantica.nim BD/pruebas/BaseAxios_regresion.db motor-3
+nim c -r tests/integracion/prueba_retrotraduccion.nim BD/pruebas/BaseAxios_regresion.db motor-3
+
+# Nuevas pruebas de regresión (usar solo una base de pruebas)
+nim c -r tests/integracion/prueba_regresion_motor.nim BD/pruebas/BaseAxios_regresion.db
+
+# Compatibilidad histórica
+.\build\casos_esperados.exe BD/pruebas/BaseAxios_regresion.db motor-1
+.\build\casos_esperados.exe BD/pruebas/BaseAxios_regresion.db motor-2
+.\build\prueba_retrotraduccion.exe BD/pruebas/BaseAxios_regresion.db motor-1
+.\build\prueba_retrotraduccion.exe BD/pruebas/BaseAxios_regresion.db motor-2
 
 # Suite integral (fases de entrada, 38 pares, retenciones, rechazo Round-Trip y carga dinámica semana 2 en copia temporal)
 nim c -r tests/integracion/prueba_integracion.nim BD/pruebas/BaseAxios_regresion.db
@@ -219,18 +246,34 @@ nim c -r tests/unitarias/prueba_sintaxis.nim BD/pruebas/BaseAxios_regresion.db
 nim c -r tests/integracion/prueba_generadores.nim BD/pruebas/BaseAxios_regresion.db
 ```
 
-Para `tests/persistencia/prueba_correcciones.nim`, usar una copia temporal de la base para mantener `BaseAxios_verificada.db` limpia.
+Las pruebas de persistencia son `prueba_bd.nim`, `prueba_registro.nim` y `prueba_correcciones.nim`. Usar copias temporales y proporcionar entradas no vacías cuando se soliciten. La suite integral conserva pruebas históricas; no reemplaza la ejecución explícita contra `motor-3`. Verificar también la ubicación de `senales_semana2.txt` requerida por la prueba de carga dinámica.
+
+En total hay 19 archivos de pruebas (10 unitarias, 6 de integración y 3 de persistencia). Los conteos de pares, comprobaciones y archivos de prueba no representan la misma unidad.
 
 ---
 
 ## Evidencias de revisión
 
-Los objetivos de la revisión son 38 pares bilingües, 8 pruebas de predicado y 92 comprobaciones de retrotraducción (76 de reconocimiento y 16 específicas). Durante la reorganización se observaron 8/8 pruebas semánticas y 92/92 comprobaciones inversas aprobadas. La base principal devolvió `ok` y ninguna violación de claves foráneas. La carga gráfica creó una versión de prueba en una copia. La regresión completa de la entrega y las pruebas restantes deben respaldarse con sus salidas de consola. Usar `PRAGMA integrity_check;` y `PRAGMA foreign_key_check;` para comprobar SQLite.
+Resultados observados el 4 de diciembre de 2026:
+
+| Comprobación | Resultado |
+|---|---|
+| 38 pares bilingües con motor-1 | 38/38 |
+| Validación semántica con motor-3 | 8/8 |
+| Retrotraducción motor-1 | 92/92 |
+| Retrotraducción motor-2 | 92/92 |
+| Retrotraducción motor-3 | 92/92 |
+| Regresión de las correcciones recientes con motor-3 | 8/8 |
+| Integridad de la base de pruebas motor-3 | `ok`; sin violaciones de claves foráneas |
+
+Las ocho pruebas nuevas comprueban las correcciones de `aguua` y `llegann`, la protección de `tiene`, la retención de clíticos e interrogativos preposicionales y tres cambios de configuración desde SQLite. Las modificaciones experimentales se revierten mediante `ROLLBACK`.
+
+La regresión definitiva de todas las suites sobre una base recién inicializada, la ejecución explícita de los 38 pares con motor-2 y motor-3, la actualización de la base principal y la verificación final de la interfaz deben confirmarse antes de la entrega.
 
 ---
 
 ## Documentación adicional
 
-- **Bitácora de decisiones:** [docs/BITACORA.MD](docs/BITACORA.MD) (`D001`–`D031`)
-- **Gramática BNF formal:** [docs/GRAMATICA_BNF.md](docs/GRAMATICA_BNF.md)
-- **Memoria técnica completa:** [docs/MEMORIA.md](docs/MEMORIA.md)
+- **Bitácora de decisiones:** [BITACORA.MD](BITACORA.MD) (`D001`–`D036`)
+- **Gramática BNF formal:** [GRAMATICA_BNF.md](GRAMATICA_BNF.md)
+- **Memoria técnica completa:** [MEMORIA.md](MEMORIA.md)

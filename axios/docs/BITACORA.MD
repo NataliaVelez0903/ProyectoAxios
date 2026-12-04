@@ -1,6 +1,6 @@
 # Bitácora de decisiones
 
-Las decisiones D001–D022 conservan el registro histórico original. D023–D028 documentan la revisión posterior y prevalecen cuando modifican una política anterior. Los resultados históricos no certifican la regresión de la versión final.
+Las decisiones D001–D022 conservan el registro histórico original. D023–D036 documentan la revisión posterior y prevalecen cuando modifican una política anterior. Los resultados históricos no certifican la regresión de la versión final.
 
 ## D001 — Numeración de Kethari
 
@@ -676,141 +676,392 @@ Implementado y probado.
 
 ## D023 — Retención de clíticos no representables
 
-**Fecha de documentación:** 2026-12-03
-**Alcance:** Revisión final del proyecto.
+**Fecha de documentación:** 2026-12-03 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
 
 ### Problema
-Un clítico y un objeto nominal podían competir por el único campo objeto de la RI.
+Un clítico y un objeto nominal podían competir por el único campo `objeto` de la RI.
+
+### Alternativas
+1. Omitir el clítico y conservar el objeto nominal.
+2. Ampliar la RI y las gramáticas destino para expresar ambos participantes.
+3. Retener la oración si no es posible representar ambos sin perder información.
 
 ### Decisión
-Conservar el clítico si no hay objeto; retener cuando existe un objeto nominal y no se puede expresar ambos. No extender arbitrariamente la gramática destino.
+Conservar el clítico cuando no existe otro objeto y retener cuando ambos compiten por el campo `objeto`. Registrar el motivo de retención.
 
 ### Justificación
-Evita perder un participante de la acción.
+Evita transmitir una oración que omite un participante. No se introducen construcciones destino sin respaldo.
 
 ### Prueba y resultado
-`¿Nos envían mensajes?` se retuvo y `¿Envían mensajes?` se tradujo en la base de pruebas `motor-1`.
+`¿Nos envían mensajes?` quedó retenida en `motor-1`. En `motor-3`, `prueba_regresion_motor.nim` confirmó que se conserva `nos` en el análisis, el objeto `mensaje` en plural y el motivo de retención; ningún generador emite texto.
 
 ### Archivos relacionados
-`src/sintaxis/sintactico.nim`, `parseOracion`.
+`src/sintaxis/sintactico.nim`, `tests/integracion/prueba_regresion_motor.nim`.
 
 ### Estado
-Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+Implementado y probado.
 
 ## D024 — Corrección automática conservadora
 
-**Fecha de documentación:** 2026-12-03
-**Alcance:** Revisión final del proyecto.
+**Fecha de documentación:** 2026-12-03 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
 
 ### Problema
-La menor distancia de edición podía transformar `tiene` en `viene`.
+La menor distancia de edición podía transformar `tiene` en `viene`, alterando el predicado.
+
+### Alternativas
+1. Aceptar siempre el candidato más cercano.
+2. Retener toda sugerencia, incluso las equivalencias inequívocas.
+3. Aceptar equivalencias únicas y correcciones explícitamente autorizadas en SQLite.
 
 ### Decisión
-Aplicar equivalencias únicas y sugerencias autorizadas expresamente mediante `sintaxis.corrector.auto.*`; conservar el resto como sugerencias.
+En `motor-1`, aceptar equivalencias únicas y sugerencias autorizadas por `sintaxis.corrector.auto.*`. No elegir arbitrariamente entre candidatos. La ampliación para duplicaciones se registra en D033.
 
 ### Justificación
-La similitud ortográfica no garantiza equivalencia semántica. La autorización es una política del vocabulario del proyecto, no una regla universal (por ejemplo, `ano` también existe en español).
+La distancia ortográfica no garantiza equivalencia semántica. Las autorizaciones son convenciones del vocabulario controlado; `ano`, por ejemplo, también es una palabra del español.
 
 ### Prueba y resultado
-En las pruebas de consola, `tiene` permaneció sin reemplazar, `aguat` se corrigió a `agua` y `agua` se conservó.
+Las trazas de `motor-1` y `motor-2` muestran que `¿Tiene agua?` no se sustituye por `¿Viene agua?`; el motor devuelve error y no emite una traducción válida. La regresión de `motor-3` confirma esta protección. El caso documentado `aguat` → `agua` se conserva en la batería de 38 pares.
 
 ### Archivos relacionados
 `src/entrada/registro_correcciones.nim`, `BD/reglas/motor_v1.sql`.
 
 ### Estado
-Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+Implementado y probado; ampliado en D033.
 
 ## D025 — Políticas de generación consultadas en SQLite
 
-**Fecha de documentación:** 2026-12-03
-**Alcance:** Revisión final del proyecto.
+**Fecha de documentación:** 2026-12-03 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
 
 ### Problema
-Persistían decisiones y valores alternativos en el código de generación.
+Persistían decisiones lingüísticas y valores alternativos en el código de generación.
+
+### Alternativas
+1. Mantener valores fijos en los generadores.
+2. Consultar las reglas versionadas y retener si falta una regla requerida.
 
 ### Decisión
-Consultar las reglas de clusividad, orden, posición del poseedor y cantidad, y evidencialidad predeterminada; retener cuando falta una regla requerida en los casos modificados.
+Consultar las reglas de clusividad, orden, posición del poseedor y de la cantidad y evidencialidad predeterminada. Retener en los casos modificados cuando falte una regla obligatoria.
 
 ### Justificación
-Separa la política lingüística de la lógica del motor. La clusividad inferida es una convención del proyecto, no una propiedad general del español.
+Separa la política lingüística del algoritmo. La clusividad inferida y la evidencia por defecto son convenciones del proyecto, no propiedades generales del español.
 
 ### Prueba y resultado
-Se verificó la retención de Kethari al eliminar `orden` de una copia y la existencia de `evidencial.defecto` en SQLite. La compilación con esta regla fue exitosa.
+El registro anterior documenta la retención de Kethari al eliminar `orden` en una copia. Las trazas actuales de `motor-2` verifican la utilización de `evidencial.defecto` y la nota D017. Los 38 pares de `motor-1` continuaron aprobados.
 
 ### Archivos relacionados
 `BD/reglas/motor_v1.sql`, `src/sintaxis/sintactico.nim`, `src/generacion/generador_kethari.nim`, `src/generacion/generador_ozh.nim`.
 
 ### Estado
-Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+Implementado y probado en los casos indicados.
 
 ## D026 — Validación semántica posterior a la generación
 
-**Fecha de documentación:** 2026-12-03
-**Alcance:** Revisión final del proyecto.
+**Fecha de documentación:** 2026-12-03 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
 
 ### Problema
-Una frase gramaticalmente válida puede alterar el verbo, la negación o un participante.
+Una frase gramaticalmente válida puede alterar el verbo, la negación, el tiempo o un participante.
+
+### Alternativas
+1. Confiar únicamente en el reconocimiento léxico y sintáctico de la salida.
+2. Comparar también la salida reconocida con los atributos de la RI.
 
 ### Decisión
-Comparar los tokens de salida con la RI en la fase 8, después de la validación léxica y sintáctica; bloquear discrepancias sin desactivar las restricciones SQLite.
+Aplicar comprobaciones semánticas después del reconocimiento independiente en la fase 8 y bloquear discrepancias. Mantener las restricciones lingüísticas consultadas en SQLite.
 
 ### Justificación
-Refuerza el control de la salida. No demuestra equivalencia universal ni detecta toda pérdida previa a la RI.
+Refuerza el control del predicado, entidades y cantidades, entre otros rasgos verificables. No prueba equivalencia universal ni detecta necesariamente pérdidas previas a la construcción de la RI.
 
 ### Prueba y resultado
-Suites previstas: `casos_esperados.nim` (38 pares) y `prueba_semantica.nim` (8 casos). La salida final de las suites debe archivarse como evidencia.
+`prueba_semantica.nim` obtuvo 8/8 con `motor-1` y 8/8 con `motor-3` (ID 9), incluyendo aceptación de la salida correcta y rechazo por alteración de negación, tiempo y verbo en ambos idiomas. `casos_esperados.nim` registró 38/38 pares con la selección predeterminada de `motor-1`.
 
 ### Archivos relacionados
-`src/validacion/validador_semantico.nim`, `src/axios.nim`.
+`src/validacion/validador_semantico.nim`, `src/axios.nim`, `tests/integracion/prueba_semantica.nim`, `tests/integracion/casos_esperados.nim`.
 
 ### Estado
-Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+Implementado y probado.
 
 ## D027 — Retrotraducción como funcionalidad adicional
 
-**Fecha de documentación:** 2026-12-03
-**Alcance:** Revisión final del proyecto.
+**Fecha de documentación:** 2026-12-03 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
 
 ### Problema
-Se requiere una operación inversa desde Kethari u Ozh.
+Se requiere una operación inversa de Kethari u Ozh hacia español, incluso cuando el original no pueda recuperarse de manera única.
+
+### Alternativas
+1. Devolver únicamente equivalencias léxicas.
+2. Forzar una única oración española.
+3. Reutilizar los validadores y reconstruir glosas, lecturas y posibles oraciones.
 
 ### Decisión
-Reutilizar los validadores, el vocabulario versionado y la morfología española; devolver glosas, interpretaciones y frases posibles cuando se puedan reconstruir.
+Reutilizar los validadores, el léxico versionado y la morfología española. Conservar interpretaciones alternativas y advertencias cuando falten rasgos o exista ambigüedad.
 
 ### Justificación
-La traducción no siempre es reversible de forma unívoca; deben mantenerse las alternativas y advertencias.
+El original exacto no siempre es recuperable. Ozh no conserva necesariamente el número nominal ni la clusividad, por lo que una reconstrucción es orientativa.
 
 ### Prueba y resultado
-Se observó la salida `15 naves vinieron.` del módulo independiente. El objetivo de `prueba_retrotraduccion.nim` es 92 comprobaciones (76 de reconocimiento y 16 específicas); conservar el resultado real de consola.
+Se registró, entre las alternativas de `ra-sel kumesh vinok`, `15 naves vinieron.`. Tras la actualización de D035, `prueba_retrotraduccion.nim` obtuvo 92/92 en cada una de `motor-1`, `motor-2` y `motor-3`: 76 reconocimientos y 16 comprobaciones específicas por versión.
 
 ### Archivos relacionados
-`src/retrotraduccion/retrotraduccion.nim`, `src/axios.nim`.
+`src/retrotraduccion/retrotraduccion.nim`, `src/axios.nim`, `tests/integracion/prueba_retrotraduccion.nim`.
 
 ### Estado
-Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+Implementado y probado dentro del alcance de reconstrucción.
 
 ## D028 — Regresión final y conservación de la base
 
-**Fecha de documentación:** 2026-12-03
-**Alcance:** Revisión final del proyecto.
+**Fecha de documentación:** 2026-12-03 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
 
 ### Problema
-Las nuevas políticas pueden alterar casos anteriores o depender de la versión activa.
+Los cambios de políticas y versiones pueden afectar casos anteriores; los ensayos no deben alterar el expediente principal.
+
+### Alternativas
+1. Ejecutar las pruebas directamente sobre la base principal.
+2. Ejecutar sobre copias independientes y verificar integridad y versiones.
 
 ### Decisión
-Ejecutar las suites sobre una copia de la base actualizada; verificar integridad y claves foráneas. No borrar el historial ni fabricar resultados o commits.
+Usar copias de SQLite para las pruebas, conservar el historial y registrar resultados reales de consola. Separar las comprobaciones históricas de las realizadas con la versión vigente.
 
 ### Justificación
-Permite reproducir las pruebas sin afectar el expediente original.
+Permite reproducir cambios y rechazos sin contaminar las preguntas originales ni sobrescribir conocimiento anterior.
 
 ### Prueba y resultado
-Guardar salidas de las suites, `PRAGMA integrity_check;` y `PRAGMA foreign_key_check;`. La confirmación conversacional no sustituye los resultados de consola.
+Se observaron 38/38 pares en `motor-1`, 92/92 comprobaciones inversas por cada una de las tres versiones del motor y 8/8 semánticas en `motor-3`. La base `BaseAxios_motor3.db` devolvió `integrity_check = ok` y ninguna fila en `foreign_key_check`. La nueva suite de regresión se registra en D036. Falta la regresión integral definitiva desde una reconstrucción limpia.
 
 ### Archivos relacionados
-`tests/`, `BD/`, `README.md`.
+`tests/`, `BD/pruebas/`, `BD/datos/`, documentación del proyecto.
 
 ### Estado
-Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
+Comprobaciones parciales aprobadas; cierre integral pendiente.
+
+## D029 — Reorganización de módulos y pruebas
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+El crecimiento del proyecto dificultaba encontrar módulos, migraciones, ejecutables y pruebas.
+
+### Alternativas
+1. Mantener todos los archivos en carpetas generales.
+2. Organizarlos por responsabilidad y actualizar los puntos de entrada.
+3. Duplicar módulos para mantener rutas antiguas.
+
+### Decisión
+Agrupar `src/` en entrada, sintaxis, generación, validación, persistencia, retrotraducción e interfaz; separar los SQL por función y las pruebas en unitarias, integración y persistencia. Mantener `src/axios.nim` y `BD/inicializar.sql` como puntos de entrada y configurar las rutas en `nim.cfg`.
+
+### Justificación
+Facilita mantenimiento y navegación sin duplicar lógica. Las bases y ejecutables locales no se incorporan indiscriminadamente a Git.
+
+### Prueba y resultado
+El motor compiló tras reorganizarse; el registro anterior documenta 8/8 pruebas semánticas y 92/92 comprobaciones inversas. El listado posterior a D036 comprende 19 archivos de prueba, contando la nueva suite.
+
+### Archivos relacionados
+`src/`, `BD/`, `tests/`, `nim.cfg`, `.gitignore`.
+
+### Estado
+Implementado y compilado; verificación definitiva de entrega pendiente.
+
+## D030 — Interfaz gráfica local
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+El uso exclusivo de la CLI limita el acceso visual a las funciones de Axios.
+
+### Alternativas
+1. Mantener únicamente la CLI.
+2. Crear una interfaz web con un servicio adicional.
+3. Crear una interfaz local en Nim y Win32 que reutilice el motor de consola.
+
+### Decisión
+Implementar un controlador y cinco vistas: traducción, retrotraducción, historial, diccionario y carga de conocimiento. Capturar la salida del proceso hasta su finalización, conservar Unicode, separar resultados y trazas y confirmar la carga.
+
+### Justificación
+Evita duplicar el procesamiento lingüístico o introducir un servicio externo. La ejecución síncrona simplifica la integración, aunque puede bloquear temporalmente la interfaz durante operaciones largas.
+
+### Prueba y resultado
+El registro previo documenta la compilación de la interfaz, la traducción con ocho fases, cuatro alternativas inversas, la consulta de `agua` y una carga sobre una base de prueba. Queda pendiente repetir la verificación visual con `motor-3` y los ejecutables finales.
+
+### Archivos relacionados
+`src/interfaz/`, `src/axios.nim`.
+
+### Estado
+Implementado; verificación visual final pendiente.
+
+## D031 — Base principal y preparación de entrega
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+Es necesario preservar las preguntas y el historial de conocimiento al preparar la distribución y actualizar la interfaz.
+
+### Alternativas
+1. Reemplazar la base principal por una de pruebas.
+2. Reconstruir la base principal perdiendo sus registros.
+3. Conservar la base principal, respaldarla y aplicar migraciones versionadas verificadas.
+
+### Decisión
+Usar `BD/datos/BaseAxios_verificada.db` como ruta predeterminada de la interfaz y bases separadas para los ensayos. Incorporar las migraciones nuevas a la inicialización y a la base principal solo después de verificar sus resultados.
+
+### Justificación
+Preserva el expediente y permite reconstruir una base reproducible desde los SQL sin publicar datos de prueba.
+
+### Prueba y resultado
+El registro previo documenta un respaldo íntegro, 12 preguntas al momento de aquella consulta y nueve reglas nuevas presentes en `motor-1`, sin faltantes en la comparación específica de reglas. Se verificaron `motor-2` y `motor-3` en copias; la comparación no demuestra igualdad completa entre bases. La actualización de la base principal y la inicialización siguen pendientes al 4 de diciembre.
+
+### Archivos relacionados
+`BD/datos/BaseAxios_verificada.db`, `BD/inicializar.sql`, `BD/reglas/`, `src/interfaz/`.
+
+### Estado
+En proceso; migraciones de entrega y revisión de Git pendientes.
+
+## D032 — Retención de interrogativos preposicionales no representables
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+En `¿En qué planeta están?`, el parser trataba `planeta` como sujeto singular y podía perder el sujeto plural implícito y el complemento locativo.
+
+### Alternativas
+1. Aprobar la lectura nominal aunque se pierda información.
+2. Ampliar la RI y las gramáticas para representar complementos preposicionales.
+3. Reconocer la estructura, conservar la concordancia verbal y retener si el complemento no se puede representar.
+
+### Decisión
+Modificar `parseClausulaInterrogativa` para distinguir el grupo interrogado con preposición, no asignar ese sustantivo como sujeto del verbo y registrar la retención del complemento no representable.
+
+### Justificación
+Evita una traducción formalmente válida pero semánticamente incorrecta sin introducir reglas de destino no documentadas.
+
+### Prueba y resultado
+La traza de `motor-1` reconoció `están` en tercera persona plural y sujeto tácito `ellos_ellas`; ambos idiomas quedaron retenidos sin salida. En `motor-3` la nueva regresión confirma el sujeto plural, la concordancia verbal y el motivo de retención.
+
+### Archivos relacionados
+`src/sintaxis/sintactico.nim`, `tests/integracion/prueba_regresion_motor.nim`.
+
+### Estado
+Implementado y probado para el caso identificado; no implica cobertura completa de todos los complementos.
+
+## D033 — Corrección general de duplicaciones accidentales
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+La política inicial solo aceptaba determinadas erratas autorizadas; `aguua` y `llegann` no se corregían automáticamente.
+
+### Alternativas
+1. Agregar cada errata a una lista de excepciones.
+2. Aceptar cualquier candidato único de distancia mínima.
+3. Aceptar duplicaciones accidentales con un candidato único y sin interpretación verbal válida de la entrada.
+
+### Decisión
+Implementar `esDuplicacionAccidental` y ampliar `seleccionarCorreccionesAutomaticas`. Exigir una sugerencia única, ausencia de una interpretación verbal y que eliminar un carácter repetido reconstruya exactamente el candidato. Mantener equivalencias y autorizaciones existentes.
+
+### Justificación
+Generaliza este tipo de error sin transformar palabras como `tiene` en `viene`. Una coincidencia aproximada no basta para autorizar una sustitución. No pretende corregir automáticamente cualquier clase de errata.
+
+### Prueba y resultado
+`aguua` → `agua` y `llegann` → `llegan` obtuvieron distancia 1 y traducciones válidas en ambos idiomas con `motor-2`. La suite de `motor-3` confirmó ambas correcciones, la protección de `tiene` y la retención de `nos`.
+
+### Archivos relacionados
+`src/entrada/registro_correcciones.nim`, `tests/integracion/prueba_regresion_motor.nim`.
+
+### Estado
+Implementado y probado; cobertura automática limitada a la política definida.
+
+## D034 — Parámetros del corrector versionados en motor-2
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+Los umbrales de longitud y distancia de Levenshtein estaban fijados en Nim; cambiarlos requería recompilar.
+
+### Alternativas
+1. Conservar los límites en código.
+2. Modificar directamente `motor-1`.
+3. Crear una versión hija con parámetros de SQLite y mantener compatibilidad histórica.
+
+### Decisión
+Crear `motor-2` mediante `BD/reglas/motor_v2.sql`. Consultar cuatro parámetros `normalizacion.corrector.*` (longitudes mínima 4 y extendida 8, distancias básica 1 y extendida 2), y dos `sintaxis.corrector.duplicacion.*` (activación 1 y distancia máxima 1). Usar valores históricos de respaldo para versiones que no incluyen las reglas; las duplicaciones automáticas quedan desactivadas cuando faltan sus parámetros.
+
+### Justificación
+Permite modificar la política sin recompilar y conserva los registros de conocimiento previos. El respaldo histórico es una excepción explícita al traslado de valores fijos.
+
+### Prueba y resultado
+Con el mismo ejecutable y una copia de `motor-2`, desactivar la regla de duplicación retuvo `¿Quieres aguua?`; reactivarla produjo `agua` y traducciones válidas; poner ambos umbrales de distancia en cero volvió a retener la entrada. La suite de `motor-3` verificó activación y umbrales mediante transacciones.
+
+### Archivos relacionados
+`BD/reglas/motor_v2.sql`, `src/entrada/corrector.nim`, `src/entrada/registro_correcciones.nim`.
+
+### Estado
+Implementado y probado.
+
+## D035 — Reglas de retrotraducción y compatibilidad histórica en motor-3
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+La retrotraducción todavía incluía decisiones fijas de pluralización, concordancia y tiempos. Una primera externalización dejó sin frases conjugadas a versiones antiguas.
+
+### Alternativas
+1. Mantener toda la política en Nim.
+2. Exigir las nuevas reglas a todas las versiones, perdiendo reconstrucción histórica.
+3. Crear `motor-3` y mantener un respaldo específico para `motor-1` y `motor-2`.
+
+### Decisión
+Crear `motor-3` como hija de `motor-2` y consultar siete reglas `sintaxis.retro.*`: vocales, referencias a reglas de plural tras vocal y consonante, persona nominal, cantidad singular, concordancia de `usted` y equivalencias del pasado. Reutilizar la morfología de SQLite. En versiones `motor-1` y `motor-2`, completar en memoria parámetros ausentes con sus valores históricos, sin alterar las tablas. Permitir seleccionar explícitamente la versión en las pruebas.
+
+### Justificación
+Separa las decisiones de la reconstrucción de su algoritmo, conserva las alternativas de pasado y evita perder la funcionalidad anterior. Los respaldos históricos no equivalen a una eliminación absoluta de valores fijos.
+
+### Prueba y resultado
+Se confirmó la cadena de versiones 7 → 8 → 9 y la compilación. La primera prueba con `motor-1` falló en presente y conjugación; al evaluar `motor-3` obtuvo 92/92. Tras restaurar compatibilidad, se aprobaron 92/92 en cada una de las tres versiones. En la regresión de `motor-3`, cambiar `sintaxis.retro.tiempo.pasado` a `preterito` eliminó la alternativa imperfecta sin recompilar.
+
+### Archivos relacionados
+`BD/reglas/motor_v3.sql`, `src/retrotraduccion/retrotraduccion.nim`, `tests/integracion/prueba_retrotraduccion.nim`.
+
+### Estado
+Implementado y probado en las tres versiones del motor.
+
+## D036 — Pruebas automáticas de regresión y selección de versiones
+
+**Fecha de documentación:** 2026-12-04 (revisión del 2026-12-04)
+**Alcance:** Revisión y cierre del proyecto Axios.
+
+### Problema
+Las correcciones manualmente verificadas podían perderse en cambios posteriores y las pruebas predeterminadas podían seguir consultando `motor-1`.
+
+### Alternativas
+1. Conservar solo las trazas manuales.
+2. Cambiar las condiciones de aceptación de las pruebas antiguas.
+3. Añadir una suite independiente y permitir seleccionar las versiones sin eliminar las comprobaciones existentes.
+
+### Decisión
+Crear `prueba_regresion_motor.nim` y exponer el argumento de versión para los casos esperados, la validación semántica y la retrotraducción. Ejecutar los cambios experimentales de reglas sobre una copia, dentro de transacciones revertidas mediante `ROLLBACK`.
+
+### Justificación
+Permite detectar nuevas pérdidas semánticas y comprobar que SQLite modifica efectivamente el comportamiento. Mantener las baterías anteriores facilita la comparación histórica.
+
+### Prueba y resultado
+El 4 de diciembre, `prueba_regresion_motor.exe` reportó 8/8: `aguua`, `llegann`, protección de `tiene`, clítico, interrogativo preposicional, activación dinámica, umbrales y tiempo de retrotraducción. También se observaron 276/276 comprobaciones inversas acumuladas entre tres versiones y 8/8 semánticas en `motor-3`. Los 38 pares se habían verificado con `motor-1`; deben conservarse los resultados explícitos por versión en la regresión definitiva. No se contabilizan las ejecuciones repetidas como casos distintos.
+
+### Archivos relacionados
+`tests/integracion/prueba_regresion_motor.nim`, `tests/integracion/casos_esperados.nim`, `tests/integracion/prueba_semantica.nim`, `tests/integracion/prueba_retrotraduccion.nim`.
+
+### Estado
+Nueva suite aprobada; regresión integral y evidencias finales pendientes.
 
 ## Resumen de decisiones
 
@@ -834,42 +1085,21 @@ Cambio documentado según la revisión y las confirmaciones de implementación; 
 | D016 | `anir` y `anul` en Kethari (clusividad morfológica en BD) | Completado |
 | D017 | Evidencialidad de Ozh y nota 3.5 sobre preguntas | Completado |
 | D018 | Contrato de Representación Intermedia neutra por entidad | Completado |
-| D019 | Parser descendente recursivo fiel a BNF y cero hardcoding (`motor-1`) | Completado |
+| D019 | Parser descendente recursivo y reglas en SQLite (`motor-1`) | Completado |
 | D020 | Política de no invención: retención del verbo `ir` y desconocidas | Completado |
 | D021 | Validadores independientes *Round-Trip* para Kethari y Ozh | Completado |
 | D022 | Carga dinámica, separación de conceptos (`teka`/`mak`) e histórico por fecha | Completado |
-| D023 | Retención de clíticos no representables | Documentado en revisión final |
-| D024 | Corrección automática conservadora | Documentado en revisión final |
-| D025 | Políticas de generación consultadas en SQLite | Documentado en revisión final |
-| D026 | Validación semántica posterior a la generación | Documentado en revisión final |
-| D027 | Retrotraducción como funcionalidad adicional | Documentado en revisión final |
-| D028 | Regresión final y conservación de la base | Documentado en revisión final |
-
-
-## D029 — Reorganización de módulos y pruebas
-
-**Fecha de documentación:** 2026-12-04
-
-**Decisión:** agrupar los módulos Nim por responsabilidad, los SQL por función y las pruebas en unitarias, integración y persistencia. Mantener `src/axios.nim` y `BD/inicializar.sql` como puntos de entrada y configurar las rutas de módulos mediante `nim.cfg`.
-
-**Justificación:** facilita mantenimiento y navegación sin duplicar la lógica. Las bases de prueba y los respaldos permanecen fuera del control de versiones cuando no están rastreados previamente.
-
-**Evidencia:** compilación del motor tras reorganizar, 8/8 pruebas semánticas y 92/92 comprobaciones inversas observadas.
-
-## D030 — Interfaz gráfica local
-
-**Fecha de documentación:** 2026-12-04
-
-**Decisión:** construir una aplicación de escritorio en Nim y Win32 que reutiliza la CLI existente mediante un controlador y cinco vistas. Capturar la salida del proceso hasta su finalización, preservar Unicode y separar resultados y traza del traductor.
-
-**Justificación:** no duplicar el procesamiento lingüístico ni introducir un servicio externo. La interfaz admite traducción, retrotraducción, historial, diccionario y carga de conocimiento con confirmación.
-
-**Evidencia:** compilación de la interfaz, traducción con ocho fases completas, retrotraducción Kethari con cuatro alternativas, consulta de agua y creación de una versión de prueba. La interfaz se ejecuta de manera síncrona.
-
-## D031 — Base principal y preparación de entrega
-
-**Fecha de documentación:** 2026-12-04
-
-**Decisión:** conservar la base principal y su historial; usar una copia para ensayos. Configurar `BD/datos/BaseAxios_verificada.db` como ruta gráfica predeterminada.
-
-**Evidencia:** respaldo íntegro, 12 preguntas registradas al momento de la consulta, nueve reglas nuevas presentes y comparación de las reglas de `motor-1` sin faltantes respecto de la base de pruebas; integridad correcta y ninguna violación de claves foráneas. La comparación no acredita identidad completa entre ambas bases. Se mantiene pendiente adjuntar las salidas de la regresión definitiva y verificar los archivos de entrega en Git.
+| D023 | Retención de clíticos no representables | Implementado y probado |
+| D024 | Corrección automática conservadora | Implementado y probado |
+| D025 | Políticas de generación consultadas en SQLite | Implementado y probado |
+| D026 | Validación semántica posterior a la generación | Implementado y probado |
+| D027 | Retrotraducción como funcionalidad adicional | Implementado y probado |
+| D028 | Regresión final y conservación de la base | Cierre integral pendiente |
+| D029 | Reorganización de módulos y pruebas | Implementado; cierre pendiente |
+| D030 | Interfaz gráfica local | Implementado; verificación final pendiente |
+| D031 | Base principal y preparación de entrega | En proceso |
+| D032 | Retención de interrogativos preposicionales no representables | Implementado y probado |
+| D033 | Corrección general de duplicaciones accidentales | Implementado y probado |
+| D034 | Parámetros del corrector versionados en motor-2 | Implementado y probado |
+| D035 | Reglas de retrotraducción y compatibilidad histórica en motor-3 | Implementado y probado |
+| D036 | Pruebas automáticas de regresión y selección de versiones | 8/8; cierre integral pendiente |

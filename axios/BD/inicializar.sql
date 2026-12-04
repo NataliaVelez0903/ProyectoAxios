@@ -20,3 +20,5 @@
 .read reglas/morfologia_v2.sql
 .read reglas/morfologia_v3.sql
 .read reglas/motor_v1.sql
+.read reglas/motor_v2.sql
+.read reglas/motor_v3.sql

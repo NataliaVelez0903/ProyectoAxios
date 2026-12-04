@@ -12,7 +12,12 @@ proc main() =
   let ruta = if paramCount() > 0: paramStr(1) else: "BD/BaseAxios_evidencial_pruebas.db"
   let db = abrirBase(ruta)
   defer: cerrarBase(db)
-  let versionId = obtenerVersion(db, "motor-1")
+  let versionId =
+    if paramCount() > 1:
+      obtenerVersion(db, paramStr(2))
+    else:
+      obtenerVersionActual(db).id
+  echo "Version evaluada: ", versionId
   var reconocimiento = 0
   var especificas = 0
 

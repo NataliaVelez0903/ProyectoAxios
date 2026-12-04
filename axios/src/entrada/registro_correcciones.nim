@@ -126,17 +126,30 @@ proc coincideSingularPlural(
   sing, plur: string,
   reglasSintaxis: openArray[tuple[clave, valor: string]]
 ): bool =
+
   for r in reglasSintaxis:
+
     if r.clave.startsWith("sintaxis.plural.regla."):
-      let sufijo = r.clave["sintaxis.plural.regla.".len .. ^1]
+
+      let sufijo = r.clave[
+        "sintaxis.plural.regla.".len .. ^1
+      ]
+
       if r.valor.len > 0:
+
         if sing.endsWith(r.valor):
-          let esperado = sing[0 ..< sing.len - r.valor.len] & sufijo
+
+          let esperado =
+            sing[0 ..< sing.len - r.valor.len] & sufijo
+
           if esperado == plur:
             return true
+
       else:
+
         if sing & sufijo == plur:
           return true
+
   result = false
 
 
@@ -144,12 +157,16 @@ proc esParSingularPlural(
   a, b: string,
   reglasSintaxis: openArray[tuple[clave, valor: string]]
 ): tuple[esPar: bool, singular, plural: string] =
-  ## Comprueba usando las reglas sintaxis.plural.regla.* de SQLite si dos
-  ## candidatos empatados corresponden exactamente a (singular, plural) del mismo lema.
+
+  ## Comprueba usando las reglas de plural de SQLite
+  ## si dos candidatos corresponden al mismo lema.
+
   if coincideSingularPlural(a, b, reglasSintaxis):
     return (true, a, b)
+
   if coincideSingularPlural(b, a, reglasSintaxis):
     return (true, b, a)
+
   result = (false, "", "")
 
 
@@ -158,20 +175,62 @@ proc contextoAnteriorEsPlural(
   indiceToken: int,
   reglasSintaxis: openArray[tuple[clave, valor: string]]
 ): bool =
+
   if indiceToken <= 0:
     return false
 
   # Verificar si el token anterior cierra una cantidad > 1.
   for num in analisis.numeros:
-    if num.hastaToken == indiceToken and num.valor.isSome and num.valor.get() > 1:
+
+    if num.hastaToken == indiceToken and
+       num.valor.isSome and
+       num.valor.get() > 1:
+
       return true
 
-  # Verificar si el token anterior es un articulo o posesivo plural en SQLite.
+  # Verificar articulos y posesivos plurales desde SQLite.
   let prev = analisis.tokens[indiceToken - 1].lexema
+
   for r in reglasSintaxis:
-    if r.clave == "sintaxis.articulo." & prev and r.valor == "plural":
+
+    if r.clave == "sintaxis.articulo." & prev and
+       r.valor == "plural":
+
       return true
-    if r.clave == "sintaxis.posesivo." & prev and r.valor.endsWith("|plural"):
+
+    if r.clave == "sintaxis.posesivo." & prev and
+       r.valor.endsWith("|plural"):
+
+      return true
+
+  result = false
+
+
+proc esDuplicacionAccidental(
+  original, reemplazo: string
+): bool =
+
+  let caracteres = original.toRunes()
+
+  # Debe existir exactamente un caracter adicional.
+  if caracteres.len != unicode.runeLen(reemplazo) + 1:
+    return false
+
+  # Comprobar si eliminar un caracter repetido
+  # produce exactamente el candidato del vocabulario.
+  for i in 1 ..< caracteres.len:
+
+    if caracteres[i] != caracteres[i - 1]:
+      continue
+
+    var reconstruida = ""
+
+    for j in 0 ..< caracteres.len:
+
+      if j != i:
+        reconstruida.add($caracteres[j])
+
+    if reconstruida == reemplazo:
       return true
 
   result = false
@@ -179,27 +238,83 @@ proc contextoAnteriorEsPlural(
 
 proc seleccionarCorreccionesAutomaticas*(
   analisis: ResultadoAnalisis,
-  reglasSintaxis: openArray[tuple[clave, valor: string]] = @[]
+  reglasSintaxis: openArray[
+    tuple[clave, valor: string]
+  ] = @[]
 ): seq[SeleccionCorreccion] =
 
+  # Consultar la politica de correccion desde SQLite.
+  let duplicacionAutomatica = parametroCorrector(
+    reglasSintaxis,
+    "sintaxis.corrector.duplicacion.automatico",
+    0
+  ) == 1
+
+  let distanciaMaxima = parametroCorrector(
+    reglasSintaxis,
+    "sintaxis.corrector.duplicacion.distancia_maxima",
+    0
+  )
+
+  # Validar la configuracion.
+  if distanciaMaxima < 0:
+
+    raise newException(
+      ValueError,
+      "Distancia maxima de correccion invalida en SQLite"
+    )
+
   for palabra in analisis.palabras:
+
     let eval = palabra.correccion
     var elegido = ""
 
-    # Aceptar equivalencias ortograficas unicas.
-    if eval.estado == ecEquivalente and eval.candidatos.len == 1:
+    # 1. Nunca modificar palabras validas.
+    if eval.estado == ecValida:
+      continue
+
+    # 2. Aceptar equivalencias ortograficas unicas.
+    if eval.estado == ecEquivalente and
+       eval.candidatos.len == 1:
+
       elegido = eval.candidatos[0]
 
-    # Consultar las correcciones autorizadas en SQLite.
     elif eval.estado in {ecSugerida, ecAmbigua}:
+
+      # 3. Consultar correcciones autorizadas en SQLite.
       for regla in reglasSintaxis:
-        if regla.clave == "sintaxis.corrector.auto." & palabra.token.lexema and
+
+        if regla.clave ==
+           "sintaxis.corrector.auto." &
+           palabra.token.lexema and
            regla.valor in eval.candidatos:
+
           elegido = regla.valor
           break
 
-    # Aplicar solamente las correcciones autorizadas.
-    if elegido.len > 0 and elegido != palabra.token.lexema:
+      # 4. Correccion general mediante Levenshtein.
+      # La activacion y el limite se recuperan desde SQLite.
+      if duplicacionAutomatica and
+         elegido.len == 0 and
+         eval.estado == ecSugerida and
+         eval.candidatos.len == 1 and
+         eval.distancia > 0 and
+         eval.distancia <= distanciaMaxima and
+         palabra.interpretaciones.len == 0:
+
+        let candidato = eval.candidatos[0]
+
+        if esDuplicacionAccidental(
+          palabra.token.lexema,
+          candidato
+        ):
+
+          elegido = candidato
+
+    # 5. Registrar solamente correcciones aceptadas.
+    if elegido.len > 0 and
+       elegido != palabra.token.lexema:
+
       result.add(SeleccionCorreccion(
         indiceToken: palabra.indiceToken,
         reemplazo: elegido
@@ -209,10 +324,18 @@ proc seleccionarCorreccionesAutomaticas*(
 proc analizarYCorregir*(
   texto: string,
   palabras: openArray[string],
-  reglasNormalizacion: openArray[tuple[clave, valor: string]],
-  reglasNumericas: openArray[tuple[clave, valor: string]],
-  reglasMorfologicas: openArray[tuple[clave, valor: string]],
-  reglasSintaxis: openArray[tuple[clave, valor: string]] = @[],
+  reglasNormalizacion: openArray[
+    tuple[clave, valor: string]
+  ],
+  reglasNumericas: openArray[
+    tuple[clave, valor: string]
+  ],
+  reglasMorfologicas: openArray[
+    tuple[clave, valor: string]
+  ],
+  reglasSintaxis: openArray[
+    tuple[clave, valor: string]
+  ] = @[],
   verbosDiccionario: openArray[string] = @[],
   sustantivos: openArray[string] = @[]
 ): tuple[
@@ -220,8 +343,11 @@ proc analizarYCorregir*(
   correcciones: ResultadoCorrecciones,
   final: ResultadoAnalisis
 ] =
-  ## Ejecuta normalizacion + AFD + corrector y, si existen correcciones univocas,
-  ## aplica los reemplazos y reanaliza el texto corregido para el parser.
+
+  ## Ejecuta normalizacion, AFD y correccion ortografica.
+  ## Si existen correcciones aceptadas, vuelve a analizar
+  ## el texto corregido antes de enviarlo al parser.
+
   let inicial = analizarTexto(
     texto,
     palabras,
@@ -233,10 +359,18 @@ proc analizarYCorregir*(
     sustantivos
   )
 
-  let selecciones = seleccionarCorreccionesAutomaticas(inicial, reglasSintaxis)
-  let correcciones = aplicarCorrecciones(inicial, selecciones)
+  let selecciones = seleccionarCorreccionesAutomaticas(
+    inicial,
+    reglasSintaxis
+  )
+
+  let correcciones = aplicarCorrecciones(
+    inicial,
+    selecciones
+  )
 
   if correcciones.correcciones.len > 0:
+
     var final = analizarTexto(
       correcciones.textoCorregido,
       palabras,
@@ -247,10 +381,22 @@ proc analizarYCorregir*(
       verbosDiccionario,
       sustantivos
     )
+
     final.original = texto
-    result = (inicial: inicial, correcciones: correcciones, final: final)
+
+    result = (
+      inicial: inicial,
+      correcciones: correcciones,
+      final: final
+    )
+
   else:
-    result = (inicial: inicial, correcciones: correcciones, final: inicial)
+
+    result = (
+      inicial: inicial,
+      correcciones: correcciones,
+      final: inicial
+    )
 
 
 proc guardarCorrecciones*(
