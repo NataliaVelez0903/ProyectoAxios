@@ -1,5 +1,40 @@
-﻿# Ejecutables generados por Nim
+﻿# Ejecutables
 *.exe
 
-# Archivos temporales de compilacion
+# Archivos de compilacion
+/build/
 nimcache/
+.nimcache/
+
+# Bases de datos locales
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Archivos temporales
+*.tmp
+*.log
+# Archivos locales de desarrollo
+/BD/pruebas/
+/respaldos/
+/scripts/integrar_retrotraduccion.ps1
+/build/
+*.exe
+*.bak
+nimcache/
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Archivos locales de desarrollo
+/BD/pruebas/
+/respaldos/
+/scripts/integrar_retrotraduccion.ps1
+/build/
+*.exe
+*.bak
+nimcache/
+*.db-journal
+*.db-wal
+*.db-shm

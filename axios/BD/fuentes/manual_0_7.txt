@@ -1,0 +1,80 @@
+3. Manual de decodificación (versión 0.7)
+El manual reúne todo lo que el equipo de Axios ha podido deducir hasta hoy. Está incompleto y se escribió con prisa. Las transcripciones de Ozh usan los símbolos ʔ (una pausa breve) y ü, tal como los entrega el decodificador.
+3.1 Léxico conocido
+
+Español | Kethari | Ozh
+yo | an | ʔen
+tú, usted | ul | sha
+él, ella | ir | oru
+nosotros | anul, anir | ʔenka
+ustedes | ulesh | shavi
+ellos, ellas | iresh | oruvi
+planeta, mundo | vael | thüm
+estrella | sorin | ral
+tierra | teka | mak
+agua | dahl | naʔ
+nave | kum | gor
+mensaje | ombra | vesh
+paz | parn | ilu
+ciclo | lun | drüm
+año | sorlun | drümak
+luz | zett | osk
+criatura, ser vivo | yorr | fen
+hogar | hosk | beth
+venir, llegar | vin | sur
+enviar | sal | dra
+ver | kor | ʔim
+querer | thal | lom
+ser, estar | mi | ha
+hablar | lar | tal
+escuchar | rhu | nem
+esperar | tep | bo
+visitar | dun | kesh
+qué | kel | wu
+cuándo | kom | wem
+dónde | dor | wor
+cuántos | kai | wak
+quién | sem | wis
+
+3.2 Números
+
+Valor | Kethari | Ozh
+0 | vo | zu
+1 | ti | ois
+2 | ra | dav
+3 | sel | kru
+4 | mok | fem
+5 | pai | ulo
+6 | | sab
+7 | | nir
+8 | | tok
+9 | | hev
+
+Las celdas vacías corresponden a las celdas vacías del manual original.
+
+En las dos lenguas, las cantidades de más de una cifra se forman
+encadenando cifras con guiones. Por ejemplo, en Ozh ois-ulo es quince.
+3.3 Gramática de Kethari
+El orden de la oración es sujeto, objeto, verbo: an dahl thal (yo agua querer) significa "quiero agua".
+El sujeto aparece siempre, aunque sea un pronombre.
+El tiempo se marca con un sufijo en el verbo: -ok para el pasado, -ime para el futuro y ninguno para el presente.
+La negación es el prefijo nu- en el verbo: nukor significa "no ver".
+Los sustantivos en plural llevan el sufijo -esh, también cuando van con un número.
+Los números van delante del sustantivo.
+Las preguntas terminan con la partícula ka. Si llevan una palabra interrogativa, esa palabra va al principio.
+El poseedor va delante de lo poseído: ul vael es "tu planeta".
+No hay artículos.
+3.4 Gramática de Ozh
+El orden de la oración es verbo, sujeto, objeto.
+Justo después del verbo va siempre una de estas tres partículas: *zi* (lo vimos), *mar* (nos lo dijeron) o *tho* (lo deducimos). Ninguna oración registrada aparece sin partícula.
+El verbo no cambia con el tiempo. Para hablar del pasado se pone ʔoka (antes) al principio de la oración, y para el futuro, venu (después).
+La negación es la palabra ne delante del verbo.
+Los sustantivos no tienen plural: la cantidad la indica el número.
+Las preguntas llevan el prefijo *ʔa-* en el verbo. Si tienen palabra interrogativa, esa palabra va al final.
+El poseedor va detrás de lo poseído: thüm sha es "tu mundo".
+El sujeto aparece siempre y no hay artículos.
+3.5 Notas al margen del equipo de decodificación
+El decodificador traduce *anul* y *anir* como "nosotros". El equipo de lingüística no cree que sean sinónimos, pero no ha llegado a un acuerdo.
+No hemos encontrado en Kethari ninguna palabra para seis, siete, ocho o nueve.
+En las preguntas de Ozh, la partícula que sigue al verbo no parece referirse a quien pregunta. No sabemos a qué se refiere.
+*Teka* aparece en señales sobre el suelo y sobre lugares. *Vael* aparece cuando se habla de mundos enteros.
