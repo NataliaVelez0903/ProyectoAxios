@@ -1,8 +1,8 @@
 # Memoria Técnica — Proyecto "Expediente Axios"
 
-**Asignatura:** Procesadores de Lenguaje — Universidad Autónoma de Manizales (UAM)  
-**Docente:** John Harold Morales Vélez  
-**Lenguaje y motor de datos:** Nim 2.2.12 (`std/*` + `db_connector/db_sqlite`) y SQLite 3  
+**Asignatura:** Procesadores de Lenguaje — Universidad Autónoma de Manizales (UAM)
+**Docente:** John Harold Morales Vélez
+**Lenguaje y motor de datos:** Nim 2.2.12 (`std/*` + `db_connector/db_sqlite`) y SQLite 3
 **Operación:** 100 % local y sin conexión (cero librerías de NLP, cero generadores de parsers, cero APIs externas)
 
 ---
@@ -44,9 +44,9 @@ flowchart LR
 
 ---
 
-## 2. Gramática BNF del Español (Fiel 1 a 1 a `src/sintactico.nim`)
+## 2. Gramática BNF del Español (Fiel 1 a 1 a `src/sintaxis/sintactico.nim`)
 
-El analizador sintáctico en `src/sintactico.nim` es un **analizador descendente recursivo** con retroceso LL (`guardar`/`restaurar`) donde cada no-terminal corresponde a un procedimiento dedicado:
+El analizador sintáctico en `src/sintaxis/sintactico.nim` es un **analizador descendente recursivo** con retroceso LL (`guardar`/`restaurar`) donde cada no-terminal corresponde a un procedimiento dedicado:
 
 ```bnf
 <oracion>                   ::= <pregunta>
@@ -93,7 +93,7 @@ El analizador sintáctico en `src/sintactico.nim` es un **analizador descendente
 
 ### Mapa 1 a 1 entre producciones BNF y procedimientos Nim
 
-| Producción BNF | Procedimiento en `src/sintactico.nim` |
+| Producción BNF | Procedimiento en `src/sintaxis/sintactico.nim` |
 |---|---|
 | `<oracion>` | `parseOracion` |
 | `<pregunta>` | `parsePregunta` |
@@ -113,16 +113,16 @@ El analizador sintáctico en `src/sintactico.nim` es un **analizador descendente
 | `<cantidad>` / `<posesivo>` / `<pronombre>` / `<sustantivo>` | `parseCantidad`, `parsePosesivo`, `parsePronombre`, `parseSustantivo` |
 | `<adverbios>` | `parseAdverbios` |
 
-### Representación Intermedia neutra (`src/representacion_intermedia.nim`)
+### Representación Intermedia neutra (`src/sintaxis/representacion_intermedia.nim`)
 La RI almacena `tipo`, `sujeto: Entidad`, `verbo: VerboRI`, `objeto: Entidad`, `interrogativo`, `evidencia: EvidenciaSemantica`, `motivosRetencion` y `traza`. Al ubicar `cantidad`, `posesion` y `clusividad` **dentro de cada `Entidad`**, el árbol distingue sin ambigüedad entre modificadores del sujeto y del objeto (p. ej. *«Quince naves envían mensajes»* o *«Tu nave visita nuestro planeta»*).
 
 ---
 
 ## 3. Autómatas Finitos Deterministas (AFD) Léxicos
 
-El sistema implementa tres AFD escritos a mano (sin generadores ni expresiones regulares): uno para español (`src/lexico.nim`), uno para Kethari (`src/validador_kethari.nim`) y uno para Ozh (`src/validador_ozh.nim`).
+El sistema implementa tres AFD escritos a mano (sin generadores ni expresiones regulares): uno para español (`src/entrada/lexico.nim`), uno para Kethari (`src/validacion/validador_kethari.nim`) y uno para Ozh (`src/validacion/validador_ozh.nim`).
 
-### 3.1 AFD Léxico del Español (`src/lexico.nim`)
+### 3.1 AFD Léxico del Español (`src/entrada/lexico.nim`)
 
 ```mermaid
 stateDiagram-v2
@@ -255,8 +255,8 @@ erDiagram
 ## 6. Verificación y Cobertura de Pruebas Automáticas
 
 El proyecto cuenta con pruebas unitarias por módulo y dos suites principales de extremo a extremo:
-- **`axios/tests/casos_esperados.nim`:** **38 pares bilingües completos** (español → Kethari + Ozh + validación *Round-Trip*), cubriendo todas las señales de semana 1 y 2, los 6 tipos de pregunta, afirmaciones cortas, negación, posesivos (`mi`, `tu`, `su`, `nuestro`), plurales `-s`/`-es`/`-ces`, futuro simple y perifrástico `ir a`, pretérito imperfecto, cantidades hasta `9.999`, typos, falta de tildes/ñ/signos y multipalabra (`seres vivos`).
-- **`axios/tests/prueba_integracion.nim`:** ejecuta la regresión de análisis de entrada + los 38 pares bilingües + retenciones (`ir` y desconocidas) + bloqueo *Round-Trip* de 19 frases inválidas + carga dinámica de `senales_semana2.txt` con separación `teka`/`mak` y consulta histórica por fecha.
+- **`axios/tests/integracion/casos_esperados.nim`:** **38 pares bilingües completos** (español → Kethari + Ozh + validación *Round-Trip*), cubriendo todas las señales de semana 1 y 2, los 6 tipos de pregunta, afirmaciones cortas, negación, posesivos (`mi`, `tu`, `su`, `nuestro`), plurales `-s`/`-es`/`-ces`, futuro simple y perifrástico `ir a`, pretérito imperfecto, cantidades hasta `9.999`, typos, falta de tildes/ñ/signos y multipalabra (`seres vivos`).
+- **`axios/tests/integracion/prueba_integracion.nim`:** ejecuta la regresión de análisis de entrada + los 38 pares bilingües + retenciones (`ir` y desconocidas) + bloqueo *Round-Trip* de 19 frases inválidas + carga dinámica de `senales_semana2.txt` con separación `teka`/`mak` y consulta histórica por fecha.
 
 ---
 
@@ -300,8 +300,8 @@ flowchart LR
 El módulo `retrotraduccion.nim` expone `retroKethari` y `retroOzh`. La orden `retrotraducir` permite seleccionar idioma, versión y base de datos. Con `--traza` se presentan las glosas. Ejemplos de uso:
 
 ```powershell
-.\build\axios.exe retrotraducir kethari "an dahl thal" --bd BD/BaseAxios_evidencial_pruebas.db --traza
-.\build\axios.exe retrotraducir ozh "lom mar ʔen naʔ" --bd BD/BaseAxios_evidencial_pruebas.db --traza
+.\build\axios.exe retrotraducir kethari "an dahl thal" --bd BD/pruebas/BaseAxios_evidencial_pruebas.db --traza
+.\build\axios.exe retrotraducir ozh "lom mar ʔen naʔ" --bd BD/pruebas/BaseAxios_evidencial_pruebas.db --traza
 ```
 
 Las frases son orientativas. El módulo puede ofrecer varias conjugaciones o equivalentes, o solamente lecturas estructuradas en construcciones ambiguas (por ejemplo posesión o interrogación). No se garantiza recuperar la oración original literalmente.
@@ -310,11 +310,33 @@ Las frases son orientativas. El módulo puede ofrecer varias conjugaciones o equ
 
 | Suite o control | Objetivo de revisión |
 |---|---|
-| `tests/casos_esperados.nim` | 38 pares con comprobaciones semánticas |
-| `tests/prueba_semantica.nim` | 8 pruebas del predicado |
-| `tests/prueba_retrotraduccion.nim` | 76 reconocimientos inversos y 16 comprobaciones específicas |
-| `tests/prueba_integracion.nim` y suites unitarias | Regresión de las funcionalidades anteriores |
+| `tests/integracion/casos_esperados.nim` | 38 pares con comprobaciones semánticas |
+| `tests/integracion/prueba_semantica.nim` | 8 pruebas del predicado |
+| `tests/integracion/prueba_retrotraduccion.nim` | 76 reconocimientos inversos y 16 comprobaciones específicas |
+| `tests/integracion/prueba_integracion.nim` y suites unitarias | Regresión de las funcionalidades anteriores |
 | `PRAGMA integrity_check;` | `ok` |
 | `PRAGMA foreign_key_check;` | Ninguna fila |
 
 Estos totales son objetivos, no resultados certificados de la versión final. Se deben adjuntar las salidas reales de consola antes de la entrega. Las 76 pruebas de reconocimiento inverso no equivalen a 76 reconstrucciones completas en español.
+
+
+## 9. Interfaz gráfica y organización final
+
+La aplicación de escritorio se desarrolla en Nim con Win32. El módulo `src/interfaz/ventana_principal.nim` administra la ventana y navegación; `estilos.nim` concentra la configuración visual; `controlador.nim` ejecuta la CLI local (`axios.exe`) mediante `osproc`. Las cinco vistas están en `src/interfaz/vistas/`. La lógica lingüística y la persistencia permanecen en el motor, evitando duplicar algoritmos.
+
+```mermaid
+flowchart LR
+    U[Usuario] --> GUI[Interfaz Win32]
+    GUI --> C[Controlador Nim]
+    C --> CLI[axios.exe]
+    CLI --> M[Motor y validadores]
+    M <--> DB[(SQLite versionado)]
+    CLI --> O[Salida Unicode]
+    O --> GUI
+```
+
+La base de uso normal es `BD/datos/BaseAxios_verificada.db`. Las operaciones de prueba que modifican el conocimiento deben utilizar una copia. La reorganización separa entrada, sintaxis, generación, validación, persistencia y retrotraducción; `nim.cfg` contiene las rutas de búsqueda de módulos. Los SQL se agrupan por función y `BD/inicializar.sql` conserva el orden de carga; debe ejecutarse desde `BD/`.
+
+**Evidencia observada durante la reorganización:** 8/8 pruebas de predicado y 92/92 comprobaciones inversas, consulta del concepto agua en las tres lenguas, traza completa de ocho fases para «¿Quieres agua?», creación de una versión de conocimiento de prueba y comprobación de integridad de la base principal (`ok`, sin violaciones de claves foráneas). Las comprobaciones manuales de las cinco vistas se confirmaron por el equipo durante la revisión. No se certifican resultados de suites cuya salida final no se ha adjuntado.
+
+**Limitaciones:** interfaz específica de Windows, operaciones síncronas, necesidad de conservar los dos ejecutables y la base de datos, y las limitaciones semánticas e históricas ya descritas. El diseño gráfico no reemplaza los validadores ni altera el alcance lingüístico.

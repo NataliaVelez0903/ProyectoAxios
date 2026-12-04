@@ -25,7 +25,7 @@ La señal “ti-vo” representa seis: 1 × 6 + 0 = 6.
 Comprobar que el conversor genera 6 → ti-vo y 15 → ra-sel, y comprobar la conversión inversa.
 
 ### Estado y resultado
-Decisión documentada. El conversor quedó implementado en `src/datos_destino.nim`: 6 → `ti-vo` y 15 → `ra-sel`, con conversión inversa en `valorNumero`. `tests/prueba_sintaxis.nim` comprueba ambos sentidos y `tests/prueba_generadores.nim` comprueba `ra-sel` y `ti-vo` en oraciones completas.
+Decisión documentada. El conversor quedó implementado en `src/generacion/datos_destino.nim`: 6 → `ti-vo` y 15 → `ra-sel`, con conversión inversa en `valorNumero`. `tests/unitarias/prueba_sintaxis.nim` comprueba ambos sentidos y `tests/integracion/prueba_generadores.nim` comprueba `ra-sel` y `ti-vo` en oraciones completas.
 
 ## D002 — Tildes y versiones del conocimiento
 
@@ -520,7 +520,7 @@ La evidencia morfológica y las señales reales del expediente respaldan esta di
   - **Día 10 (Semana 2, Kethari):** `anir mok-ra sorinesh korok` (*«Nosotros vimos veintiséis estrellas.»*) — pasado exclusivo.
 
 ### Prueba y resultado
-En `tests/casos_esperados.nim` (casos 3, 5, 8, 15 y 19) se verifica: `Nosotros queremos paz.` → `anul parn thal`, `Nosotros esperaremos seis ciclos.` → `anul ti-vo lunesh tepime`, `Nosotros no los vimos a ustedes.` → `anir ulesh nukorok`, `Ayer enviamos mensajes.` → `anir ombraesh salok` y `Nosotros vimos veintiséis estrellas.` → `anir mok-ra sorinesh korok`, dejando la traza `D016` desde SQLite.
+En `tests/integracion/casos_esperados.nim` (casos 3, 5, 8, 15 y 19) se verifica: `Nosotros queremos paz.` → `anul parn thal`, `Nosotros esperaremos seis ciclos.` → `anul ti-vo lunesh tepime`, `Nosotros no los vimos a ustedes.` → `anir ulesh nukorok`, `Ayer enviamos mensajes.` → `anir ombraesh salok` y `Nosotros vimos veintiséis estrellas.` → `anir mok-ra sorinesh korok`, dejando la traza `D016` desde SQLite.
 
 ### Estado
 Implementado, depurado sin hardcoding y probado.
@@ -539,7 +539,7 @@ Ozh exige obligatoriamente una partícula evidencial inmediatamente después del
 3. Usar un tipo semántico neutro (`EvidenciaSemantica`) en la RI y aplicar la hipótesis de **cambio de perspectiva evidencial en preguntas**, con `mar` como valor por defecto seguro cuando el hablante no especifica fuente, registrando la decisión en la traza.
 
 ### Decisión
-La RI utiliza el enum independiente de lengua `EvidenciaSemantica` (`evNoEspecificada`, `evObservacionDirecta`, `evReportado`, `evInferido`), que `src/generador_ozh.nim` traduce leyendo `evidencial.directo` / `reportado` / `inferido` desde SQLite. Cuando la entrada llega sin fuente explícita (`evNoEspecificada`), se emplea el valor reportado (`mar`, documentado en `reglas`) y se anota `D017` en la traza; la CLI permite además indicar `--evidencia directo|reportado|inferido`.
+La RI utiliza el enum independiente de lengua `EvidenciaSemantica` (`evNoEspecificada`, `evObservacionDirecta`, `evReportado`, `evInferido`), que `src/generacion/generador_ozh.nim` traduce leyendo `evidencial.directo` / `reportado` / `inferido` desde SQLite. Cuando la entrada llega sin fuente explícita (`evNoEspecificada`), se emplea el valor reportado (`mar`, documentado en `reglas`) y se anota `D017` en la traza; la CLI permite además indicar `--evidencia directo|reportado|inferido`.
 
 ### Justificación (incluyendo nota 3.5 del manual)
 En lenguas con evidencialidad gramaticalizada —fenómeno conocido en lingüística como *interrogative flip* o desplazamiento del anclaje evidencial— la partícula en preguntas no indica cómo sabe el hecho quien pregunta, sino la fuente de conocimiento que se **asume posee el destinatario** para responder. Esto coincide con las señales interrogativas de Ozh del expediente:
@@ -549,7 +549,7 @@ En lenguas con evidencialidad gramaticalizada —fenómeno conocido en lingüís
 Usar `mar` por defecto cuando el español no especifica fuente es diplomáticamente el valor más prudente (no afirma observación directa inexistente ni suposición especulativa), cumple siempre la restricción de partícula obligatoria validada por `validador_ozh.nim` y deja trazabilidad explícita `D017`.
 
 ### Prueba y resultado
-En `tests/casos_esperados.nim` se prueban explícitamente los tres valores (`zi` en casos 5, 8, 9, 10, 21; `tho` en casos 4, 7, 18, 20; `mar` explícito en 12, 14, 16) y el valor por defecto `mar` con verificación de traza `D017` en casos sin evidencia explícita (ej. caso 1 `lom mar ʔen naʔ` y caso 11 `venu ʔasur mar shavi wem`).
+En `tests/integracion/casos_esperados.nim` se prueban explícitamente los tres valores (`zi` en casos 5, 8, 9, 10, 21; `tho` en casos 4, 7, 18, 20; `mar` explícito en 12, 14, 16) y el valor por defecto `mar` con verificación de traza `D017` en casos sin evidencia explícita (ej. caso 1 `lom mar ʔen naʔ` y caso 11 `venu ʔasur mar shavi wem`).
 
 ### Estado
 Implementado y probado.
@@ -567,13 +567,13 @@ Desacoplar el análisis del español de la generación de Kethari y Ozh, evitand
 2. Asociar `cantidad`, `posesion` y `clusividad` dentro de cada nodo `Entidad` (`sujeto` y `objeto`), con `EvidenciaSemantica` neutra y serialización `serializarRI`.
 
 ### Decisión
-Adoptar la estructura de árbol por entidad en `src/representacion_intermedia.nim`: cada `Entidad` almacena `forma`, `concepto`, `persona`, `numero`, `categoria`, `clusividad`, `cantidad: Option[CantidadRI]` y `posesion: Option[PosesionRI]`. Ningún literal de Kethari ni de Ozh aparece en la RI.
+Adoptar la estructura de árbol por entidad en `src/sintaxis/representacion_intermedia.nim`: cada `Entidad` almacena `forma`, `concepto`, `persona`, `numero`, `categoria`, `clusividad`, `cantidad: Option[CantidadRI]` y `posesion: Option[PosesionRI]`. Ningún literal de Kethari ni de Ozh aparece en la RI.
 
 ### Justificación
 Resuelve definitivamente las oraciones con modificadores independientes en sujeto y objeto (como «Quince naves envían mensajes» → `ra-sel kumesh ombraesh sal` / `dra mar ois-ulo gor vesh`, y «Tu nave visita nuestro planeta» → `ul kum anul vael dun` / `kesh mar gor sha thüm ʔenka`) y permite persistir `preguntas.representacion_intermedia` en SQLite.
 
 ### Prueba y resultado
-Verificado en `tests/prueba_sintaxis.nim` (caso 6) y `tests/casos_esperados.nim` (casos 30 y 31).
+Verificado en `tests/unitarias/prueba_sintaxis.nim` (caso 6) y `tests/integracion/casos_esperados.nim` (casos 30 y 31).
 
 ### Estado
 Implementado y probado.
@@ -588,16 +588,16 @@ La primera versión de `sintactico.nim` operaba como un bucle lineal sobre token
 
 ### Alternativas
 1. Mantener el escáner lineal parcheando casos particulares en código.
-2. Reescribir `src/sintactico.nim` como un analizador descendente recursivo con retroceso LL y una función por cada no-terminal de `docs/GRAMATICA_BNF.md`, trasladando toda la configuración lingüística a la versión `motor-1` en SQLite (`BD/motor_v1.sql`).
+2. Reescribir `src/sintaxis/sintactico.nim` como un analizador descendente recursivo con retroceso LL y una función por cada no-terminal de `docs/GRAMATICA_BNF.md`, trasladando toda la configuración lingüística a la versión `motor-1` en SQLite (`BD/reglas/motor_v1.sql`).
 
 ### Decisión
-Implementar el analizador descendente recursivo 1 a 1 con la BNF (`parseOracion`, `parsePregunta`, `parseAfirmacion`, `parseFraseNominalAislada`, `parseClausulaInterrogativa`, `parseClausulaDeclarativa`, `parseSintagmaInterrogativo`, `parseSujetoPreverbal`, `parseNucleoVerbal`, `parsePerifrasis`, `parseFormaVerbal`, `parseComplementosPostverbales`, `parseSintagmaNominal`, `parseCantidad`, `parsePosesivo`, `parsePronombre`, `parseSustantivo`, `parseAdverbios`), conectar el corrector ortográfico (`analizarYCorregir`), soportar miles con punto (`9.999`), tolerancia a falta de `ñ` (`ano` → `año`), plurales `-s`/`-es`/`-ces`, entradas multipalabra (`ser vivo`, `territorio reclamado`) y almacenar todas las reglas en `BD/motor_v1.sql`.
+Implementar el analizador descendente recursivo 1 a 1 con la BNF (`parseOracion`, `parsePregunta`, `parseAfirmacion`, `parseFraseNominalAislada`, `parseClausulaInterrogativa`, `parseClausulaDeclarativa`, `parseSintagmaInterrogativo`, `parseSujetoPreverbal`, `parseNucleoVerbal`, `parsePerifrasis`, `parseFormaVerbal`, `parseComplementosPostverbales`, `parseSintagmaNominal`, `parseCantidad`, `parsePosesivo`, `parsePronombre`, `parseSustantivo`, `parseAdverbios`), conectar el corrector ortográfico (`analizarYCorregir`), soportar miles con punto (`9.999`), tolerancia a falta de `ñ` (`ano` → `año`), plurales `-s`/`-es`/`-ces`, entradas multipalabra (`ser vivo`, `territorio reclamado`) y almacenar todas las reglas en `BD/reglas/motor_v1.sql`.
 
 ### Justificación
 Garantiza fidelidad formal con la BNF, soporta preguntas con sujeto posverbal (`¿Es él una criatura?`, `¿Qué quieren ustedes?`), `quién` como sujeto vs `a quién` como objeto, desambiguación temporal con `ayer`/`antes` y tolerancia a textos sin tildes ni signos, sin ningún léxico ni regla quemada en el código fuente.
 
 ### Prueba y resultado
-`tests/prueba_sintaxis.nim` (8/8 OK) y `tests/casos_esperados.nim` (38/38 pares bilingües OK) validan todas las producciones BNF.
+`tests/unitarias/prueba_sintaxis.nim` (8/8 OK) y `tests/integracion/casos_esperados.nim` (38/38 pares bilingües OK) validan todas las producciones BNF.
 
 ### Estado
 Implementado y probado.
@@ -621,7 +621,7 @@ Adoptar la alternativa 2. `conceptoDeInfinitivo` consulta exclusivamente `entrad
 Cumple estrictamente la Condición #3 de Axios (*«No se inventa nada. Cada palabra transmitida debe estar respaldada por el manual o por una señal registrada.»*), evitando transmitir `vin` (*venir*) cuando el emisor dijo *ir*.
 
 ### Prueba y resultado
-Verificado en `tests/prueba_sintaxis.nim` (caso 2) y `tests/prueba_integracion.nim` (`probarRetencionesYValidadores`), comprobando que `Nosotros fuimos al hogar.`, `Voy al planeta.`, `¿Quieren comida?`, `Tu planeta azul.` y `xyz` se retienen en ambas lenguas sin generar texto.
+Verificado en `tests/unitarias/prueba_sintaxis.nim` (caso 2) y `tests/integracion/prueba_integracion.nim` (`probarRetencionesYValidadores`), comprobando que `Nosotros fuimos al hogar.`, `Voy al planeta.`, `¿Quieren comida?`, `Tu planeta azul.` y `xyz` se retienen en ambas lenguas sin generar texto.
 
 ### Estado
 Implementado y probado.
@@ -636,7 +636,7 @@ La Condición #2 de Axios exige que ninguna traducción salga sin ser releída y
 
 ### Alternativas
 1. Confiar en la salida de los generadores sin relectura.
-2. Construir desde cero un AFD léxico y un analizador sintáctico descendente recursivo independientes para Kethari (`src/validador_kethari.nim`) y para Ozh (`src/validador_ozh.nim`), alimentados desde SQLite, que bloqueen cualquier frase inválida antes de aprobarla.
+2. Construir desde cero un AFD léxico y un analizador sintáctico descendente recursivo independientes para Kethari (`src/validacion/validador_kethari.nim`) y para Ozh (`src/validacion/validador_ozh.nim`), alimentados desde SQLite, que bloqueen cualquier frase inválida antes de aprobarla.
 
 ### Decisión
 Implementar ambos validadores independientes como Fase 8 obligatoria del pipeline en `src/axios.nim`. Solo cuando un candidato supera su validador se marca `estado = 'valida'` con `validada_en` en la tabla `traducciones`; si falla, se bloquea y se guarda `estado = 'invalida'` con el diagnóstico exacto. El trigger SQLite `preguntas_completar` impide marcar una pregunta como `'completada'` si no existen ambas traducciones validadas.
@@ -645,7 +645,7 @@ Implementar ambos validadores independientes como Fase 8 obligatoria del pipelin
 Proporciona defensa en profundidad real: detecta y bloquea signos españoles (`¿?`), omisión de `-esh` con números > 1 en Kethari, omisión de `ka`, orden no SOV/VSO, ausencia o mala posición de `zi`/`mar`/`tho` en Ozh, omisión del prefijo `ʔa-`, plurales prohibidos en Ozh, dígitos de base incorrecta y palabras inventadas.
 
 ### Prueba y resultado
-`tests/prueba_integracion.nim` comprueba que ambos validadores aprueban los 38 pares válidos y rechazan 19 frases deliberadamente inválidas (9 Kethari y 10 Ozh).
+`tests/integracion/prueba_integracion.nim` comprueba que ambos validadores aprueban los 38 pares válidos y rechazan 19 frases deliberadamente inválidas (9 Kethari y 10 Ozh).
 
 ### Estado
 Implementado y probado.
@@ -663,13 +663,13 @@ En la semana 2 llega `senales_semana2.txt` con 6 nuevas señales y la línea `CO
 2. Crear una nueva fila en `versiones_conocimiento` con marca temporal `creada_en` y `version_padre_id`, clonar el snapshot previo, crear un concepto separado `territorio_reclamado` únicamente para la lengua corregida (`kethari: teka` + `es: territorio reclamado`), registrar la auditoría en `correcciones_lexicas` y exponer consultas históricas mediante `vista_lexico_historico` y `palabra <término> en <fecha>`.
 
 ### Decisión
-Adoptar la alternativa 2 en `BD/schema.sql`, `BD/finalizar_bd.sql`, `src/cargar_conocimiento.nim` y `src/base_datos.nim`, accesible mediante `axios cargar <archivo>` y `axios palabra <término> [en <fecha>]`.
+Adoptar la alternativa 2 en `BD/esquema/schema.sql`, `BD/cargas/finalizar_bd.sql`, `src/persistencia/cargar_conocimiento.nim` y `src/persistencia/base_datos.nim`, accesible mediante `axios cargar <archivo>` y `axios palabra <término> [en <fecha>]`.
 
 ### Justificación
 Preserva intactas todas las versiones anteriores y sus timestamps, evita contaminar `mak` en Ozh, impide que tras la semana 2 Kethari traduzca «tierra» usando `teka` (la retiene por seguridad, acorde a la nota 3.5 sobre `teka` vs `vael`), permite traducir «Ellos no quieren territorios reclamados.» → `iresh tekaesh nuthal` sin recompilar y responde qué significaba `teka` en cualquier fecha anterior o posterior.
 
 ### Prueba y resultado
-Comprobado en consola con `axios cargar datos/senales_semana2.txt`, `axios palabra teka`, `axios palabra teka en 2026-11-29`, `axios palabra mak` y automáticamente en `tests/prueba_integracion.nim` (`probarCargaDinamicaEHistorico`).
+Comprobado en consola con `axios cargar datos/senales_semana2.txt`, `axios palabra teka`, `axios palabra teka en 2026-11-29`, `axios palabra mak` y automáticamente en `tests/integracion/prueba_integracion.nim` (`probarCargaDinamicaEHistorico`).
 
 ### Estado
 Implementado y probado.
@@ -692,7 +692,7 @@ Evita perder un participante de la acción.
 `¿Nos envían mensajes?` se retuvo y `¿Envían mensajes?` se tradujo en la base de pruebas `motor-1`.
 
 ### Archivos relacionados
-`src/sintactico.nim`, `parseOracion`.
+`src/sintaxis/sintactico.nim`, `parseOracion`.
 
 ### Estado
 Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
@@ -715,7 +715,7 @@ La similitud ortográfica no garantiza equivalencia semántica. La autorización
 En las pruebas de consola, `tiene` permaneció sin reemplazar, `aguat` se corrigió a `agua` y `agua` se conservó.
 
 ### Archivos relacionados
-`src/registro_correcciones.nim`, `BD/motor_v1.sql`.
+`src/entrada/registro_correcciones.nim`, `BD/reglas/motor_v1.sql`.
 
 ### Estado
 Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
@@ -738,7 +738,7 @@ Separa la política lingüística de la lógica del motor. La clusividad inferid
 Se verificó la retención de Kethari al eliminar `orden` de una copia y la existencia de `evidencial.defecto` en SQLite. La compilación con esta regla fue exitosa.
 
 ### Archivos relacionados
-`BD/motor_v1.sql`, `src/sintactico.nim`, `src/generador_kethari.nim`, `src/generador_ozh.nim`.
+`BD/reglas/motor_v1.sql`, `src/sintaxis/sintactico.nim`, `src/generacion/generador_kethari.nim`, `src/generacion/generador_ozh.nim`.
 
 ### Estado
 Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
@@ -761,7 +761,7 @@ Refuerza el control de la salida. No demuestra equivalencia universal ni detecta
 Suites previstas: `casos_esperados.nim` (38 pares) y `prueba_semantica.nim` (8 casos). La salida final de las suites debe archivarse como evidencia.
 
 ### Archivos relacionados
-`src/validador_semantico.nim`, `src/axios.nim`.
+`src/validacion/validador_semantico.nim`, `src/axios.nim`.
 
 ### Estado
 Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
@@ -784,7 +784,7 @@ La traducción no siempre es reversible de forma unívoca; deben mantenerse las 
 Se observó la salida `15 naves vinieron.` del módulo independiente. El objetivo de `prueba_retrotraduccion.nim` es 92 comprobaciones (76 de reconocimiento y 16 específicas); conservar el resultado real de consola.
 
 ### Archivos relacionados
-`src/retrotraduccion.nim`, `src/axios.nim`.
+`src/retrotraduccion/retrotraduccion.nim`, `src/axios.nim`.
 
 ### Estado
 Cambio documentado según la revisión y las confirmaciones de implementación; conservar las evidencias de ejecución correspondientes.
@@ -844,3 +844,32 @@ Cambio documentado según la revisión y las confirmaciones de implementación; 
 | D026 | Validación semántica posterior a la generación | Documentado en revisión final |
 | D027 | Retrotraducción como funcionalidad adicional | Documentado en revisión final |
 | D028 | Regresión final y conservación de la base | Documentado en revisión final |
+
+
+## D029 — Reorganización de módulos y pruebas
+
+**Fecha de documentación:** 2026-12-04
+
+**Decisión:** agrupar los módulos Nim por responsabilidad, los SQL por función y las pruebas en unitarias, integración y persistencia. Mantener `src/axios.nim` y `BD/inicializar.sql` como puntos de entrada y configurar las rutas de módulos mediante `nim.cfg`.
+
+**Justificación:** facilita mantenimiento y navegación sin duplicar la lógica. Las bases de prueba y los respaldos permanecen fuera del control de versiones cuando no están rastreados previamente.
+
+**Evidencia:** compilación del motor tras reorganizar, 8/8 pruebas semánticas y 92/92 comprobaciones inversas observadas.
+
+## D030 — Interfaz gráfica local
+
+**Fecha de documentación:** 2026-12-04
+
+**Decisión:** construir una aplicación de escritorio en Nim y Win32 que reutiliza la CLI existente mediante un controlador y cinco vistas. Capturar la salida del proceso hasta su finalización, preservar Unicode y separar resultados y traza del traductor.
+
+**Justificación:** no duplicar el procesamiento lingüístico ni introducir un servicio externo. La interfaz admite traducción, retrotraducción, historial, diccionario y carga de conocimiento con confirmación.
+
+**Evidencia:** compilación de la interfaz, traducción con ocho fases completas, retrotraducción Kethari con cuatro alternativas, consulta de agua y creación de una versión de prueba. La interfaz se ejecuta de manera síncrona.
+
+## D031 — Base principal y preparación de entrega
+
+**Fecha de documentación:** 2026-12-04
+
+**Decisión:** conservar la base principal y su historial; usar una copia para ensayos. Configurar `BD/datos/BaseAxios_verificada.db` como ruta gráfica predeterminada.
+
+**Evidencia:** respaldo íntegro, 12 preguntas registradas al momento de la consulta, nueve reglas nuevas presentes y comparación de las reglas de `motor-1` sin faltantes respecto de la base de pruebas; integridad correcta y ninguna violación de claves foráneas. La comparación no acredita identidad completa entre ambas bases. Se mantiene pendiente adjuntar las salidas de la regresión definitiva y verificar los archivos de entrega en Git.

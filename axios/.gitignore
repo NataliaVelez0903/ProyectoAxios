@@ -15,3 +15,26 @@ nimcache/
 # Archivos temporales
 *.tmp
 *.log
+# Archivos locales de desarrollo
+/BD/pruebas/
+/respaldos/
+/scripts/integrar_retrotraduccion.ps1
+/build/
+*.exe
+*.bak
+nimcache/
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Archivos locales de desarrollo
+/BD/pruebas/
+/respaldos/
+/scripts/integrar_retrotraduccion.ps1
+/build/
+*.exe
+*.bak
+nimcache/
+*.db-journal
+*.db-wal
+*.db-shm

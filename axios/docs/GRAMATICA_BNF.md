@@ -1,6 +1,6 @@
 # Gramática BNF del analizador sintáctico del español
 
-El analizador sintáctico implementado en `src/sintactico.nim` es un **analizador descendente recursivo** con una función por cada no-terminal principal, alineado 1 a 1 con las producciones de esta gramática. Consume `ResultadoAnalisis` (normalizado, tokenizado y corregido) y consulta todo el léxico, categorías gramaticales y reglas de sintaxis desde SQLite (`entradas_lexicas`, `entradas_categorias`, `reglas`).
+El analizador sintáctico implementado en `src/sintaxis/sintactico.nim` es un **analizador descendente recursivo** con una función por cada no-terminal principal, alineado 1 a 1 con las producciones de esta gramática. Consume `ResultadoAnalisis` (normalizado, tokenizado y corregido) y consulta todo el léxico, categorías gramaticales y reglas de sintaxis desde SQLite (`entradas_lexicas`, `entradas_categorias`, `reglas`).
 
 ## Convenciones
 
@@ -53,9 +53,9 @@ El analizador sintáctico implementado en `src/sintactico.nim` es un **analizado
 <adverbios>                  ::= ( [ "," ] <adverbio> )*
 ```
 
-## Correspondencia 1 a 1 con `src/sintactico.nim`
+## Correspondencia 1 a 1 con `src/sintaxis/sintactico.nim`
 
-| No-terminal BNF | Procedimiento en `src/sintactico.nim` |
+| No-terminal BNF | Procedimiento en `src/sintaxis/sintactico.nim` |
 |---|---|
 | `<oracion>` | `parseOracion` |
 | `<pregunta>` | `parsePregunta` |
@@ -121,9 +121,12 @@ El módulo `retrotraduccion.nim` reutiliza los analizadores de destino y el cono
 Desde la raíz de `axios`, usando la base de pruebas actualizada:
 
 ```powershell
-nim c -r tests/casos_esperados.nim BD/BaseAxios_evidencial_pruebas.db
-nim c -r tests/prueba_semantica.nim BD/BaseAxios_evidencial_pruebas.db
-nim c -r tests/prueba_retrotraduccion.nim BD/BaseAxios_evidencial_pruebas.db
+nim c -r tests/integracion/casos_esperados.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/integracion/prueba_semantica.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/integracion/prueba_retrotraduccion.nim BD/pruebas/BaseAxios_regresion.db
 ```
 
 Las producciones y su correspondencia con procedimientos se conservan del parser original. Los cambios finales descritos se basan en las modificaciones acordadas; la ejecución y los resultados deben verificarse contra la copia local final del proyecto.
+
+
+La reorganización de módulos y la interfaz gráfica no introducen nuevas producciones BNF: ambas interfaces utilizan el mismo motor. Para crear `BD/pruebas/BaseAxios_regresion.db`, seguir la inicialización de pruebas del README.

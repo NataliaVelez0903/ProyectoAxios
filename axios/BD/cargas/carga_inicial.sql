@@ -19,7 +19,7 @@ INSERT INTO fuentes (
 VALUES (
     'manual',
     'Expediente Axios, manual 0.7, apartado 3 completo',
-    CAST(readfile('manual_0_7.txt') AS TEXT)
+    CAST(readfile('fuentes/manual_0_7.txt') AS TEXT)
 );
 
 -- Conservamos las señales tal como aparecen en el expediente.
