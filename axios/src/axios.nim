@@ -33,24 +33,30 @@ proc mostrarUso() =
   echo "  axios palabra <termino> [en <fecha>] [--bd <ruta>]"
   echo ""
   echo "Opciones globales:"
-  echo "  --bd <ruta>   Ruta a la base SQLite (por defecto: BD/BaseAxios_verificada.db)"
+  echo "  --bd <ruta>   Ruta a la base SQLite (por defecto: BD/datos/BaseAxios_verificada.db)"
   echo "  --traza       Muestra la salida detallada de las 8 fases del pipeline"
 
 proc resolverRutaBD(rutaFlag: string): string =
   if rutaFlag.len > 0:
     return rutaFlag
+
   let envRuta = getEnv("AXIOS_BD")
+
   if envRuta.len > 0:
     return envRuta
-  for candidata in [
-    "BD/BaseAxios_verificada.db",
-    "axios/BD/BaseAxios_verificada.db",
-    "BD/BaseAxios.db",
-    "axios/BD/BaseAxios.db"
-  ]:
+
+  let candidatas = [
+    "BD/datos/BaseAxios_verificada.db",
+    "axios/BD/datos/BaseAxios_verificada.db",
+    parentDir(getAppDir()) / "BD" / "datos" /
+      "BaseAxios_verificada.db"
+  ]
+
+  for candidata in candidatas:
     if fileExists(candidata):
       return candidata
-  result = "BD/BaseAxios_verificada.db"
+
+  result = candidatas[2]
 
 proc parsearEvidencia(texto: string): EvidenciaSemantica =
   case texto.toLowerAscii().strip()

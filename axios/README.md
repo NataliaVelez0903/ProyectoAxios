@@ -1,8 +1,8 @@
 # Proyecto Axios — Traductor Español → Kethari y Ozh
 
-Compilador-traductor de línea de comandos desarrollado en **Nim** con base de conocimiento versionada en **SQLite**, diseñado para traducir preguntas y afirmaciones en español a las lenguas **Kethari** (SOV, base 6) y **Ozh** (VSO, base 10) diseñado para respetar las tres condiciones de Axios: ninguna pregunta se pierde, ninguna traducción se aprueba sin validación *Round-Trip* independiente y ninguna palabra se inventa.
+Compilador-traductor con interfaz de línea de comandos y aplicación gráfica de escritorio desarrollado en **Nim** con base de conocimiento versionada en **SQLite**, diseñado para traducir preguntas y afirmaciones en español a las lenguas **Kethari** (SOV, base 6) y **Ozh** (VSO, base 10) diseñado para respetar las tres condiciones de Axios: ninguna pregunta se pierde, ninguna traducción se aprueba sin validación *Round-Trip* independiente y ninguna palabra se inventa.
 
-Funciona **100 % local y sin conexión**, usando únicamente la biblioteca estándar de Nim (`std/*`) y `db_connector/db_sqlite`, sin librerías de NLP, generadores de parsers ni APIs externas.
+Funciona **100 % local y sin conexión**, usando la biblioteca estándar de Nim (`std/*`), `db_connector/db_sqlite` y la API nativa Win32 para la interfaz gráfica, sin librerías de NLP, generadores de parsers ni APIs externas.
 
 ---
 
@@ -22,57 +22,38 @@ nimble install db_connector
 
 ```text
 ProyectoAxios/
-├── senales_semana1.txt                  # Señales oficiales semana 1 (manual 0.7)
-├── senales_semana2.txt                  # Señales y corrección teka semana 2 (manual 0.8)
 └── axios/
     ├── BD/
-    │   ├── inicializar.sql              # Script maestro reproducible de creación de BD
-    │   ├── schema.sql                   # Tablas fuentes y versiones_conocimiento
-    │   ├── fuentes_campos.sql           # Metadatos de señales (día, voz, decodificador)
-    │   ├── carga_inicial.sql            # Manual 0.7 y 15 señales iniciales
-    │   ├── lexico*.sql                  # Conceptos y entradas léxicas (es, kethari, ozh)
-    │   ├── categorias_gramaticales.sql  # Categorías gramaticales
-    │   ├── numeros.sql                  # Sistemas base 6 (Kethari) y base 10 (Ozh)
-    │   ├── finalizar_bd.sql             # Tablas de trazas, cargas, correcciones_lexicas, vistas y triggers
-    │   ├── normalizacion_v1.sql         # Versión normalizacion-1
-    │   ├── numeros_v1.sql               # Versión numeros-1 (0..9999 en letras)
-    │   ├── morfologia_v1.sql..v3.sql    # Versiones morfologia-1..3 (regular, irregular, perífrasis)
-    │   ├── motor_v1.sql                 # Versión motor-1 (reglas de sintaxis, plurales, clusividad)
-    │   └── manual_0_7.txt               # Texto fuente del manual 0.7
-    ├── docs/
-    │   ├── BITACORA.MD                  # Bitácora fechada de decisiones (D001–D022)
-    │   ├── GRAMATICA_BNF.md             # Gramática BNF fiel 1 a 1 al parser descendente recursivo
-    │   └── MEMORIA.md                   # Memoria técnica (AFD, BNF, diagrama ER, errores, declaración IA)
+    │   ├── inicializar.sql
+    │   ├── esquema/       # Tablas, metadatos y categorías
+    │   ├── cargas/        # Carga inicial y finalización
+    │   ├── lexico/        # Vocabulario
+    │   ├── reglas/        # Reglas versionadas
+    │   ├── fuentes/       # Manual original
+    │   ├── datos/         # BaseAxios_verificada.db
+    │   └── pruebas/       # Bases locales de pruebas
     ├── src/
-    │   ├── axios.nim                    # CLI principal (traducir, retrotraducir, cargar, historial, palabra)
-    │   ├── base_datos.nim               # Conexión SQLite, consultas históricas y persistencia de 8 fases
-    │   ├── normalizador.nim             # Fase 1: minúsculas, espacios, miles (9.999), signos y claves
-    │   ├── lexico.nim                   # Fase 2: AFD léxico manual con posiciones Unicode
-    │   ├── numeros.nim                  # Composición numérica en letras (0..9999)
-    │   ├── numeros_en_texto.nim         # Reconocimiento numérico dentro de oraciones
-    │   ├── levenshtein.nim              # Fase 3: distancia de Levenshtein manual (DP)
-    │   ├── corrector.nim                # Evaluador ortográfico (tildes, ñ, Levenshtein sin alterar válidas)
-    │   ├── registro_correcciones.nim    # Aplicación segura y persistencia de correcciones
-    │   ├── morfologia.nim               # Fase 4: morfología verbal regular e irregular desde SQLite
-    │   ├── perifrasis.nim               # Reconocimiento de futuro perifrástico "ir + a + infinitivo"
-    │   ├── analisis_palabras.nim        # Integración de las fases de entrada (Fases 1–4)
-    │   ├── representacion_intermedia.nim# Fase 6: RI neutra por entidad (sujeto/objeto independientes)
-    │   ├── sintactico.nim               # Fase 5: parser descendente recursivo fiel a la BNF
-    │   ├── datos_destino.nim            # Carga de léxico, reglas y conversión numérica base 6 / base 10
-    │   ├── generador_kethari.nim        # Fase 7a: generador Kethari (SOV, -esh, nu-, -ok/-ime, ka, anir/anul)
-    │   ├── generador_ozh.nim            # Fase 7b: generador Ozh (VSO, zi/mar/tho, ʔoka/venu, ne, ʔa-)
-    │   ├── validador_kethari.nim        # Fase 8a: AFD + parser descendente recursivo independiente Kethari
-    │   ├── validador_ozh.nim            # Fase 8b: AFD + parser descendente recursivo independiente Ozh
-    │   ├── validador_semantico.nim     # Fase 8: contraste de la RI y los tokens de destino
-    │   ├── retrotraduccion.nim         # Análisis inverso y reconstrucción orientativa en español
-    │   └── cargar_conocimiento.nim      # Cargador dinámico de archivos SENAL / CORRECCION sin recompilar
+    │   ├── axios.nim      # Punto de entrada CLI
+    │   ├── entrada/       # Fases 1–4
+    │   ├── sintaxis/      # Fases 5–6
+    │   ├── generacion/    # Fase 7
+    │   ├── validacion/    # Fase 8
+    │   ├── persistencia/  # SQLite y carga dinámica
+    │   ├── retrotraduccion/
+    │   └── interfaz/
+    │       ├── ventana_principal.nim
+    │       ├── estilos.nim
+    │       ├── controlador.nim
+    │       └── vistas/    # Cinco operaciones gráficas
     ├── tests/
-    │   ├── casos_esperados.nim          # 38 pares bilingües completos (ejecutable directamente)
-    │   ├── prueba_integracion.nim       # Suite integral: 8 fases, 38 pares, retenciones, Round-Trip y semana 2
-    │   ├── prueba_semantica.nim       # Casos de predicados correctos y alterados
-    │   ├── prueba_retrotraduccion.nim # Reconocimiento inverso y casos específicos
-    │   └── prueba_*.nim                 # Pruebas unitarias por módulo
-    ├── nim.cfg                          # --path:"src" y --outdir:"build"
+    │   ├── unitarias/
+    │   ├── integracion/
+    │   └── persistencia/
+    ├── docs/
+    ├── build/             # Generado localmente
+    ├── respaldos/         # Local, no versionado
+    ├── scripts/           # Utilidades locales, si existen
+    ├── nim.cfg
     └── README.md
 ```
 
@@ -84,38 +65,56 @@ Desde la raíz del proyecto `axios/`, para crear una base nueva (no se debe borr
 
 ```powershell
 cd BD
-if (Test-Path BaseAxios_verificada.db) {
+New-Item -ItemType Directory -Force datos
+if (Test-Path datos/BaseAxios_verificada.db) {
     throw "La base ya existe. Conserva el historial y usa otro nombre para una inicialización nueva."
 }
-sqlite3 BaseAxios_verificada.db ".read inicializar.sql"
+sqlite3 datos/BaseAxios_verificada.db ".read inicializar.sql"
 ```
 
 Verificación obligatoria de integridad:
 
 ```powershell
-sqlite3 BaseAxios_verificada.db "PRAGMA integrity_check; PRAGMA foreign_key_check;"
+sqlite3 datos/BaseAxios_verificada.db "PRAGMA integrity_check; PRAGMA foreign_key_check;"
 ```
 
 Salida esperada: `ok` y ninguna fila de error en claves foráneas. La base queda inicializada con 7 versiones encadenadas (`inicial-1` → `normalizacion-1` → `numeros-1` → `morfologia-1` → `morfologia-2` → `morfologia-3` → `motor-1`).
 
 ---
 
-## 2. Compilación de la CLI
+## 2. Compilación de la CLI y la interfaz gráfica (Windows)
 
 Regresa a la raíz `axios/` (`cd ..` si estás en `BD/`):
 
 ```powershell
 New-Item -ItemType Directory -Force -Path build
-nim c --out:build/axios.exe src/axios.nim
+nim c -d:release --out:build/axios.exe src/axios.nim
+nim c -d:release --app:gui --out:build/axios_gui.exe src/interfaz/ventana_principal.nim
 ```
 
-El ejecutable queda en `build/axios.exe` (o `build/axios` en Linux/macOS).
+El motor queda en `build/axios.exe` y la interfaz en `build/axios_gui.exe`. Mantener ambos en la misma carpeta. La interfaz gráfica es específica de Windows; cerrar la aplicación antes de recompilarla.
+
+```powershell
+.\build\axios_gui.exe
+```
+
+El controlador invoca la CLI local y recupera su salida Unicode. La base predeterminada es `BD/datos/BaseAxios_verificada.db`; las vistas permiten seleccionar otra base. Las operaciones son síncronas.
+
+| Vista | Operación |
+|---|---|
+| Traductor | Entrada en español, evidencialidad, resultados Kethari/Ozh y traza |
+| Retrotraductor | Selección de idioma, lecturas y frases posibles en español |
+| Historial | Consultas con filtro por fecha |
+| Diccionario | Equivalencias y fuentes, con fecha opcional |
+| Cargar conocimiento | Archivo de señales/correcciones, fecha y confirmación |
+
+Para probar una carga, usar una copia de SQLite, no la base principal. No se requiere una API ni un servidor web.
 
 ---
 
 ## 3. Uso de la Interfaz de Línea de Comandos (CLI)
 
-Todas las órdenes usan por defecto `BD/BaseAxios_verificada.db` (se puede indicar otra base con `--bd <ruta>`). En PowerShell, para visualizar correctamente los caracteres Unicode de Ozh (`ʔ`, `ü`), se recomienda activar UTF-8 en consola: `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`.
+Todas las órdenes usan por defecto `BD/datos/BaseAxios_verificada.db` (se puede indicar otra base con `--bd <ruta>`). En PowerShell, para visualizar correctamente los caracteres Unicode de Ozh (`ʔ`, `ü`), se recomienda activar UTF-8 en consola: `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8`.
 
 ### 3.1 Traducir una pregunta (con o sin modo traza)
 
@@ -162,9 +161,9 @@ Todas las órdenes usan por defecto `BD/BaseAxios_verificada.db` (se puede indic
 ### 3.5 Retrotraducir desde Kethari u Ozh (funcionalidad adicional)
 
 ```powershell
-.\build\axios.exe retrotraducir kethari "an dahl thal" --bd BD/BaseAxios_verificada.db --traza
-.\build\axios.exe retrotraducir ozh "lom mar ʔen naʔ" --bd BD/BaseAxios_verificada.db --traza
-.\build\axios.exe retrotraducir kethari "ra-sel kumesh vinok" --version motor-1 --bd BD/BaseAxios_verificada.db
+.\build\axios.exe retrotraducir kethari "an dahl thal" --bd BD/datos/BaseAxios_verificada.db --traza
+.\build\axios.exe retrotraducir ozh "lom mar ʔen naʔ" --bd BD/datos/BaseAxios_verificada.db --traza
+.\build\axios.exe retrotraducir kethari "ra-sel kumesh vinok" --version motor-1 --bd BD/datos/BaseAxios_verificada.db
 ```
 
 El módulo `retrotraduccion.nim` reutiliza los validadores de destino, las equivalencias léxicas de la versión de SQLite y la morfología española. Presenta interpretaciones estructuradas y, cuando dispone de información suficiente, oraciones posibles en español (por ejemplo, «Yo quiero agua.»). Con `--traza` muestra las glosas de las palabras reconocidas. Una entrada no válida se retiene con su motivo.
@@ -185,45 +184,53 @@ La reconstrucción es orientativa: no recupera necesariamente la oración origin
 
 ## 4. Ejecución de Pruebas Automáticas
 
-Desde la carpeta `axios/` (sobre la base `BD/BaseAxios_verificada.db` limpia):
+Desde la carpeta `axios/`, crear una base de pruebas nueva (no ejecutar sobre el historial principal):
+
+```powershell
+cd BD
+New-Item -ItemType Directory -Force pruebas
+if (Test-Path pruebas/BaseAxios_regresion.db) { throw "Usa otro nombre para una base nueva" }
+sqlite3 -bail pruebas/BaseAxios_regresion.db ".read inicializar.sql"
+cd ..
+```
 
 ```powershell
 # Suite de 38 pares bilingües + validación léxica, sintáctica y semántica
-nim c -r tests/casos_esperados.nim BD/BaseAxios_verificada.db
+nim c -r tests/integracion/casos_esperados.nim BD/pruebas/BaseAxios_regresion.db
 
 # Pruebas adicionales de significado y retrotraducción
-nim c -r tests/prueba_semantica.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_retrotraduccion.nim BD/BaseAxios_verificada.db
+nim c -r tests/integracion/prueba_semantica.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/integracion/prueba_retrotraduccion.nim BD/pruebas/BaseAxios_regresion.db
 
 # Suite integral (fases de entrada, 38 pares, retenciones, rechazo Round-Trip y carga dinámica semana 2 en copia temporal)
-nim c -r tests/prueba_integracion.nim BD/BaseAxios_verificada.db
+nim c -r tests/integracion/prueba_integracion.nim BD/pruebas/BaseAxios_regresion.db
 
 # Suites unitarias adicionales
-nim c -r tests/prueba_lexico.nim
-nim c -r tests/prueba_levenshtein.nim
-nim c -r tests/prueba_numeros.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_composicion.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_numeros_texto.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_corrector.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_morfologia.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_morfologia_irregular.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_perifrasis.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_sintaxis.nim BD/BaseAxios_verificada.db
-nim c -r tests/prueba_generadores.nim BD/BaseAxios_verificada.db
+nim c -r tests/unitarias/prueba_lexico.nim
+nim c -r tests/unitarias/prueba_levenshtein.nim
+nim c -r tests/unitarias/prueba_numeros.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_composicion.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_numeros_texto.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_corrector.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_morfologia.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_morfologia_irregular.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_perifrasis.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/unitarias/prueba_sintaxis.nim BD/pruebas/BaseAxios_regresion.db
+nim c -r tests/integracion/prueba_generadores.nim BD/pruebas/BaseAxios_regresion.db
 ```
 
-Para `tests/prueba_correcciones.nim`, usar una copia temporal de la base para mantener `BaseAxios_verificada.db` limpia.
+Para `tests/persistencia/prueba_correcciones.nim`, usar una copia temporal de la base para mantener `BaseAxios_verificada.db` limpia.
 
 ---
 
 ## Evidencias de revisión
 
-Los objetivos de la revisión son 38 pares bilingües, 8 pruebas de predicado y 92 comprobaciones de retrotraducción (76 de reconocimiento y 16 específicas). Los totales obtenidos deben comprobarse en la salida de la ejecución; estos objetivos no constituyen un certificado de aprobación. Usar `PRAGMA integrity_check;` y `PRAGMA foreign_key_check;` para comprobar SQLite.
+Los objetivos de la revisión son 38 pares bilingües, 8 pruebas de predicado y 92 comprobaciones de retrotraducción (76 de reconocimiento y 16 específicas). Durante la reorganización se observaron 8/8 pruebas semánticas y 92/92 comprobaciones inversas aprobadas. La base principal devolvió `ok` y ninguna violación de claves foráneas. La carga gráfica creó una versión de prueba en una copia. La regresión completa de la entrega y las pruebas restantes deben respaldarse con sus salidas de consola. Usar `PRAGMA integrity_check;` y `PRAGMA foreign_key_check;` para comprobar SQLite.
 
 ---
 
 ## Documentación adicional
 
-- **Bitácora de decisiones:** [docs/BITACORA.MD](docs/BITACORA.MD) (`D001`–`D022`)
+- **Bitácora de decisiones:** [docs/BITACORA.MD](docs/BITACORA.MD) (`D001`–`D031`)
 - **Gramática BNF formal:** [docs/GRAMATICA_BNF.md](docs/GRAMATICA_BNF.md)
 - **Memoria técnica completa:** [docs/MEMORIA.md](docs/MEMORIA.md)

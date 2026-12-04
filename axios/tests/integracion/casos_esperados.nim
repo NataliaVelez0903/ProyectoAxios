@@ -419,6 +419,24 @@ proc ejecutarCasosEsperados*(rutaBD: string, versionNombre: string = "motor-1"):
   result = aprobados
 
 when isMainModule:
-  let ruta = if paramCount() > 0: paramStr(1) else: "BD/BaseAxios_verificada.db"
-  let total = ejecutarCasosEsperados(ruta)
-  echo "Pruebas de casos esperados (Kethari + Ozh + validacion semantica): ", total, " de ", casos.len, " pares OK"
+  let ruta =
+    if paramCount() > 0:
+      paramStr(1)
+    else:
+      "BD/datos/BaseAxios_verificada.db"
+
+  let versionNombre =
+    if paramCount() > 1:
+      paramStr(2)
+    else:
+      "motor-1"
+
+  echo "Version evaluada: ", versionNombre
+
+  let total = ejecutarCasosEsperados(
+    ruta,
+    versionNombre
+  )
+
+  echo "Pruebas de casos esperados: ",
+    total, " de ", casos.len, " pares OK"

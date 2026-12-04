@@ -1,19 +1,24 @@
 .bail on
 
-.read schema.sql
-.read fuentes_campos.sql
-.read carga_inicial.sql
-.read lexico.sql
-.read lexico_inicial.sql
-.read lexico_sustantivos.sql
-.read lexico_verbos.sql
-.read lexico_pronombres_interrogativos.sql
-.read categorias_gramaticales.sql
-.read numeros.sql
-.read finalizar_bd.sql
-.read normalizacion_v1.sql
-.read numeros_v1.sql
-.read morfologia_v1.sql
-.read morfologia_v2.sql
-.read morfologia_v3.sql
-.read motor_v1.sql
+.read esquema/schema.sql
+.read esquema/fuentes_campos.sql
+.read cargas/carga_inicial.sql
+
+.read lexico/lexico.sql
+.read lexico/lexico_inicial.sql
+.read lexico/lexico_sustantivos.sql
+.read lexico/lexico_verbos.sql
+.read lexico/lexico_pronombres_interrogativos.sql
+
+.read esquema/categorias_gramaticales.sql
+.read reglas/numeros.sql
+.read cargas/finalizar_bd.sql
+
+.read reglas/normalizacion_v1.sql
+.read reglas/numeros_v1.sql
+.read reglas/morfologia_v1.sql
+.read reglas/morfologia_v2.sql
+.read reglas/morfologia_v3.sql
+.read reglas/motor_v1.sql
+.read reglas/motor_v2.sql
+.read reglas/motor_v3.sql
